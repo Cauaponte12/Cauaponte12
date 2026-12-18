@@ -362,12 +362,12 @@ button { font: inherit; }
 .alert span { color: var(--warning); align-self: flex-end; }
 @media (max-width: 1100px) { .split { grid-template-columns: 1fr; } }
 
-/* cartão compacto na visão geral: só nome e número; o completo aparece com o mouse em cima */
-.kpi-card.compact {
-  flex-direction: row; align-items: center; gap: 6px; min-width: 0; max-width: none;
-  padding: 4px 8px; border-left-width: 1px; border-color: var(--line); white-space: nowrap;
+
+/* telas pequenas: cartões da planta menores, para não encostarem uns nos outros */
+@media (max-width: 1400px), (max-height: 800px) {
+  .kpi-card { min-width: 0; padding: 5px 8px 5px 9px; }
+  .kpi-card small { font-size: 9px; letter-spacing: 0.5px; }
+  .kpi-card strong { font-size: 15px; }
+  .kpi-card span { font-size: 10px; max-width: 150px; }
+  .kpi-card em { font-size: 9px; padding: 1px 5px; }
 }
-.kpi-card.compact .pin { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
-.kpi-card.compact .name { font-size: 11px; color: var(--ink-muted); overflow: visible; }
-.kpi-card.compact b { font-size: 12px; color: var(--ink-strong); }
-.kpi-card.compact .alert-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--danger); display: inline-block; }

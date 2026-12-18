@@ -286,30 +286,19 @@ function RoomCard({ room, active, onSelect, onHover }) {
       </mesh>
       <Html position={[0, CARD_Y, 0]} zIndexRange={[20, 10]}>
         <div
-          className={`kpi-card ${active ? 'active' : 'compact'}`}
+          className={`kpi-card ${active ? 'active' : ''}`}
           style={{ '--sector': sector.color }}
           onClick={() => onSelect(room.id)}
           onMouseEnter={() => onHover(room.id)}
           onMouseLeave={() => onHover(null)}
         >
-          {active ? (
-            <>
-              <small>
-                <i style={{ background: sector.color }} />
-                {room.name}
-              </small>
-              <strong>{k.value}</strong>
-              <span>{k.label}</span>
-              {k.alert && <em>{k.alert}</em>}
-            </>
-          ) : (
-            <>
-              <i className="pin" style={{ background: sector.color }} />
-              <span className="name">{room.name.replace(' Na Brasa', '')}</span>
-              <b>{k.value}</b>
-              {k.alert && <i className="alert-dot" title={k.alert} />}
-            </>
-          )}
+          <small>
+            <i style={{ background: sector.color }} />
+            {room.name}
+          </small>
+          <strong>{k.value}</strong>
+          <span>{k.label}</span>
+          {k.alert && <em>{k.alert}</em>}
         </div>
       </Html>
     </group>

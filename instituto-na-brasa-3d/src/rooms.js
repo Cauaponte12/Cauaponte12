@@ -71,7 +71,7 @@ export const BASE_ROOMS = [
   },
   {
     id: 'atendimento', name: 'Escritório de Atendimento', sector: 'membros', tex: 'wood',
-    x0: 8.85, z0: 7.6, x1: 12.4, z1: 13.7, card: [0, 0.6],
+    x0: 8.85, z0: 7.6, x1: 12.4, z1: 13.7, card: [-0.3, -0.4],
     desc: 'Atendimento aos alunos e assinantes da área de membros.',
     modules: [
       { label: 'Alunos', href: '/students' },
@@ -81,7 +81,7 @@ export const BASE_ROOMS = [
   },
   {
     id: 'estudio', name: 'Estúdio de Podcast', sector: 'membros', tex: 'wood',
-    x0: 12.65, z0: 7.6, x1: 16.6, z1: 13.7, card: [0, 2.6],
+    x0: 12.65, z0: 7.6, x1: 16.6, z1: 13.7, card: [0.4, 3.4],
     desc: 'Produção de conteúdo: cursos, biblioteca e vitrine da área de membros.',
     modules: [
       { label: 'Cursos', href: '/courses' },
