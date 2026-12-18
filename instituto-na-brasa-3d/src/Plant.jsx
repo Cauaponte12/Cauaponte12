@@ -5,8 +5,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { ROOMS, WALLS, INNER_WALLS, HALL, BUILDING } from './rooms.js'
 
 const C = {
-  extWall: '#1f1b19',
-  innerWall: '#2e2926',
+  extWall: '#36302c',
+  innerWall: '#4a423c',
   woodDark: '#3a2a1e',
   slat: '#7a5235',
   ember: '#e0561c',
@@ -182,16 +182,74 @@ function RoomFloor({ room, active, onHover, onSelect }) {
   )
 }
 
-function RoomLabel({ room, active }) {
-  const cx = (room.x0 + room.x1) / 2
-  const cz = (room.z0 + room.z1) / 2
+const CARD_Y = 3.4
+
+// cartão flutuante com o indicador da sala, preso por uma linha ao piso
+function RoomCard({ room, active, onSelect, onHover }) {
+  const cx = (room.x0 + room.x1) / 2 + room.card[0]
+  const cz = (room.z0 + room.z1) / 2 + room.card[1]
+  const k = room.kpi
   return (
-    <Html position={[cx, 0.05, cz]} center>
-      <div className={`room-label ${active ? 'active' : ''}`}>
-        {room.name}
-        <span>{area(room)} m²</span>
-      </div>
-    </Html>
+    <group position={[cx, 0, cz]}>
+      <mesh position={[0, CARD_Y / 2, 0]}>
+        <cylinderGeometry args={[0.012, 0.012, CARD_Y, 6]} />
+        <meshBasicMaterial color={active ? C.ember : '#9a9088'} />
+      </mesh>
+      <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.09, 20]} />
+        <meshBasicMaterial color={C.ember} />
+      </mesh>
+      <Html position={[0, CARD_Y, 0]} zIndexRange={[20, 10]}>
+        <div
+          className={`kpi-card ${active ? 'active' : ''}`}
+          onClick={() => onSelect(room.id)}
+          onMouseEnter={() => onHover(room.id)}
+          onMouseLeave={() => onHover(null)}
+        >
+          <small>{room.name}</small>
+          <strong>{k.value}</strong>
+          <span>{k.label}</span>
+          {k.alert && <em>{k.alert}</em>}
+        </div>
+      </Html>
+    </group>
+  )
+}
+
+// base da maquete com borda de luz e brilho no chão
+function GlowBase() {
+  const glow = useMemo(() => {
+    const cv = document.createElement('canvas')
+    cv.width = 256
+    cv.height = 256
+    const g = cv.getContext('2d')
+    const grad = g.createRadialGradient(128, 128, 10, 128, 128, 128)
+    grad.addColorStop(0, 'rgba(255, 138, 61, 0.55)')
+    grad.addColorStop(0.5, 'rgba(255, 138, 61, 0.18)')
+    grad.addColorStop(1, 'rgba(255, 138, 61, 0)')
+    g.fillStyle = grad
+    g.fillRect(0, 0, 256, 256)
+    const t = new THREE.CanvasTexture(cv)
+    t.colorSpace = THREE.SRGBColorSpace
+    return t
+  }, [])
+  const W = BUILDING.w + 1.2
+  const D = BUILDING.d + 1.2
+  const cx = BUILDING.w / 2
+  const cz = BUILDING.d / 2
+  const edge = { color: C.ember, emissive: C.ember, ei: 2.2 }
+  return (
+    <>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[cx, -0.45, cz]}>
+        <planeGeometry args={[W * 1.8, D * 2.6]} />
+        <meshBasicMaterial map={glow} transparent depthWrite={false} />
+      </mesh>
+      <Block p={[cx, -0.2, cz]} s={[W, 0.36, D]} color="#26221f" rough={0.8} />
+      <Block p={[cx, -0.04, cz + D / 2]} s={[W, 0.04, 0.04]} {...edge} />
+      <Block p={[cx, -0.04, cz - D / 2]} s={[W, 0.04, 0.04]} {...edge} />
+      <Block p={[cx - W / 2, -0.04, cz]} s={[0.04, 0.04, D]} {...edge} />
+      <Block p={[cx + W / 2, -0.04, cz]} s={[0.04, 0.04, D]} {...edge} />
+    </>
   )
 }
 
@@ -215,7 +273,7 @@ function Plant3({ p }) {
 }
 
 // ripado vertical de madeira com fita de LED laranja
-function Slats({ x0, x1, z, h = 2.2 }) {
+function Slats({ x0, x1, z, h = 1.25 }) {
   const items = []
   for (let x = x0; x <= x1 + 1e-6; x += 0.16) {
     items.push(<Block key={x.toFixed(2)} p={[x, h / 2, z]} s={[0.08, h, 0.06]} color={C.slat} rough={0.7} />)
@@ -253,19 +311,19 @@ function Auditorium() {
       <Block p={[cx + 2.0, 0.76, 2.0]} s={[0.5, 1.0, 0.4]} color={C.woodDark} />
 
       {/* telão */}
-      <Block p={[cx, 1.6, 0.2]} s={[4.4, 1.8, 0.06]} color={C.panel} emissive={C.ember} ei={0.12} />
-      <Html position={[cx, 1.6, 0.26]} center>
+      <Block p={[cx, 1.05, 0.2]} s={[4.4, 1.5, 0.06]} color={C.panel} emissive={C.ember} ei={0.12} />
+      <Html position={[cx, 1.05, 0.26]} center zIndexRange={[5, 0]}>
         <div className="logo-tag big">NA BRASA</div>
       </Html>
 
       {/* ripado e LED dos dois lados do telão */}
       <Slats x0={room.x0 + 0.25} x1={cx - 2.5} z={0.2} />
       <Slats x0={cx + 2.5} x1={room.x1 - 0.25} z={0.2} />
-      <Block p={[cx - 2.4, 1.2, 0.26]} s={[0.04, 1.8, 0.04]} color={C.ember} emissive={C.ember} ei={3} />
-      <Block p={[cx + 2.4, 1.2, 0.26]} s={[0.04, 1.8, 0.04]} color={C.ember} emissive={C.ember} ei={3} />
+      <Block p={[cx - 2.4, 0.75, 0.26]} s={[0.04, 1.4, 0.04]} color={C.ember} emissive={C.ember} ei={3} />
+      <Block p={[cx + 2.4, 0.75, 0.26]} s={[0.04, 1.4, 0.04]} color={C.ember} emissive={C.ember} ei={3} />
 
       {/* painel com a marca na parede direita */}
-      <Block p={[room.x1 - 0.03, 1.4, 4.6]} s={[0.05, 1.4, 2.4]} color={C.panel} emissive={C.ember} ei={0.5} />
+      <Block p={[room.x1 - 0.03, 0.7, 4.6]} s={[0.05, 1.0, 2.4]} color={C.panel} emissive={C.ember} ei={0.5} />
 
       <Plant3 p={[room.x1 - 0.4, 0, 0.6]} />
       <Plant3 p={[room.x1 - 0.4, 0, 6.6]} />
@@ -283,13 +341,13 @@ function Furniture() {
       <Block p={[1.2, 0.3, 1.9]} s={[0.5, 0.6, 0.5]} color={C.chair} />
       <Block p={[3.2, 0.38, 1.2]} s={[1.4, 0.76, 0.7]} color={C.woodDark} />
       <Block p={[3.2, 0.3, 1.9]} s={[0.5, 0.6, 0.5]} color={C.chair} />
-      <Block p={[0.6, 0.8, 2.5]} s={[0.5, 1.6, 0.6]} color={C.steel} rough={0.4} metal={0.3} />
+      <Block p={[0.6, 0.6, 2.5]} s={[0.5, 1.2, 0.6]} color={C.steel} rough={0.4} metal={0.3} />
       <Block p={[3.0, 0.015, 2.2]} s={[2.2, 0.02, 1.1]} color="#2e2a27" />
       <Plant3 p={[4.0, 0, 0.55]} />
 
       {/* Cozinha */}
       <Block p={[6.0, 0.45, 0.6]} s={[3.2, 0.9, 0.55]} color={C.marble} rough={0.3} />
-      <Block p={[7.85, 1.0, 0.65]} s={[0.7, 2.0, 0.6]} color={C.steel} rough={0.3} metal={0.4} />
+      <Block p={[7.85, 0.85, 0.65]} s={[0.7, 1.7, 0.6]} color={C.steel} rough={0.3} metal={0.4} />
       <Block p={[6.2, 0.45, 1.85]} s={[1.8, 0.9, 0.8]} color={C.marble} rough={0.3} />
       <Block p={[6.2, 0.91, 2.26]} s={[1.8, 0.02, 0.02]} color={C.ember} emissive={C.ember} ei={2} />
       <Seat p={[5.5, 0.25, 2.55]} />
@@ -300,18 +358,18 @@ function Furniture() {
       <Block p={[1.65, 0.015, 5.6]} s={[2.0, 0.02, 1.7]} color="#2e2a27" />
       <Block p={[1.65, 0.38, 5.4]} s={[1.3, 0.76, 0.65]} color={C.woodDark} />
       <Block p={[1.65, 0.3, 6.05]} s={[0.5, 0.6, 0.5]} color={C.chair} />
-      <Block p={[0.45, 0.9, 5.6]} s={[0.25, 1.8, 1.6]} color={C.woodDark} />
+      <Block p={[0.45, 0.6, 5.6]} s={[0.25, 1.2, 1.6]} color={C.woodDark} />
       <Plant3 p={[2.7, 0, 6.7]} />
 
       {/* Escritório 2 */}
       <Block p={[4.4, 0.015, 5.6]} s={[2.0, 0.02, 1.7]} color="#2e2a27" />
       <Block p={[4.4, 0.38, 5.4]} s={[1.3, 0.76, 0.65]} color={C.woodDark} />
       <Block p={[4.4, 0.3, 6.05]} s={[0.5, 0.6, 0.5]} color={C.chair} />
-      <Block p={[5.6, 0.9, 5.6]} s={[0.25, 1.8, 1.6]} color={C.woodDark} />
+      <Block p={[5.6, 0.6, 5.6]} s={[0.25, 1.2, 1.6]} color={C.woodDark} />
 
       {/* Estúdio de podcast */}
-      <Block p={[7.1, 1.1, 4.16]} s={[2.0, 1.6, 0.04]} color={C.panel} emissive={C.ember} ei={0.35} />
-      <Html position={[7.1, 1.1, 4.2]} center>
+      <Block p={[7.1, 0.75, 4.16]} s={[2.0, 1.2, 0.04]} color={C.panel} emissive={C.ember} ei={0.35} />
+      <Html position={[7.1, 0.75, 4.2]} center zIndexRange={[5, 0]}>
         <div className="logo-tag">NB</div>
       </Html>
       <Cylinder p={[7.1, 0.7, 5.6]} r={0.55} h={0.05} color={C.woodDark} />
@@ -350,8 +408,8 @@ export default function Plant({ selectedId, hoverId, onHover, onSelect }) {
       />
       <pointLight position={[acx, 2.4, 2.3]} intensity={7} distance={10} color="#ff8a3d" />
 
-      {/* base do prédio e piso geral, para não sobrar fresta entre salas */}
-      <Block p={[BUILDING.w / 2, -0.12, BUILDING.d / 2]} s={[BUILDING.w + 0.4, 0.2, BUILDING.d + 0.4]} color="#2a2623" rough={0.9} />
+      {/* base da maquete e piso geral, para não sobrar fresta entre salas */}
+      <GlowBase />
       <TexturedFloor x0={0.15} z0={0.15} x1={8.4} z1={7.05} kind="tile" />
       <TexturedFloor {...HALL} kind="tile" y={0.008} />
 
@@ -375,14 +433,16 @@ export default function Plant({ selectedId, hoverId, onHover, onSelect }) {
       <Furniture />
 
       {ROOMS.map((room) => (
-        <RoomLabel
-          key={`l-${room.id}`}
+        <RoomCard
+          key={`c-${room.id}`}
           room={room}
           active={selectedId === room.id || hoverId === room.id}
+          onSelect={onSelect}
+          onHover={onHover}
         />
       ))}
 
-      <Html position={[-0.9, 0.2, 3.55]} center>
+      <Html position={[-1.1, 0.2, 3.55]} center zIndexRange={[5, 0]}>
         <div className="entrance">ENTRADA →</div>
       </Html>
     </group>
