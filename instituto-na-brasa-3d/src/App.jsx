@@ -5,7 +5,7 @@ import Plant, { CameraRig, SEAT_SOLD, SEAT_FREE } from './Plant.jsx'
 import { ROOMS, SECTORS, BUILDING } from './rooms.js'
 import useAdminData from './useAdminData.js'
 import { formatBRL, formatBRLCompact, num } from './api.js'
-import { NAV, locate } from './nav.js'
+import { NAV, DASHBOARD, locate } from './nav.js'
 import ModulePage from './ModulePage.jsx'
 import Icon from './Icon.jsx'
 
@@ -392,6 +392,10 @@ export default function App() {
           <button className={home && !activeTop ? 'on' : ''} onClick={goHome}>
             <Icon name="home" size={16} />
             Início
+          </button>
+          <button className={activeTop === DASHBOARD.id ? 'on' : ''} onClick={() => goPage(DASHBOARD.path)}>
+            <Icon name="chart" size={16} />
+            {DASHBOARD.label}
           </button>
           {NAV.map((s) => {
             const color = SECTORS.find((x) => x.id === s.id).color

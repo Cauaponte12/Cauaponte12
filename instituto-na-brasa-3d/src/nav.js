@@ -67,7 +67,17 @@ const EXTRA = {
   '/settings/categories': { section: 'config', parent: '/settings' },
 }
 
+// Dashboard: item próprio do topo, sem submenu (no admin é o primeiro item do menu).
+export const DASHBOARD = { id: 'dashboard', label: 'Dashboard', path: '/dashboard', items: [] }
+
 export function locate(path) {
+  if (path === '/dashboard') return { section: DASHBOARD, trail: [DASHBOARD] }
+  // tela de detalhe: /orders/3 é o item 3 da lista /orders
+  const detail = path.match(/^(.+)\/(\d+)$/)
+  if (detail) {
+    const base = locate(detail[1])
+    return base && { ...base, trail: [...base.trail, { path }], detailOf: detail[1], index: Number(detail[2]) - 1 }
+  }
   for (const s of NAV) {
     const item = s.items.find((i) => i.path === path)
     if (item) return { section: s, trail: [item] }
@@ -76,7 +86,8 @@ export function locate(path) {
   if (extra) {
     const section = NAV.find((s) => s.id === extra.section)
     const parent = section.items.find((i) => i.path === extra.parent)
-    return { section, trail: [parent, { path }] }
+    const own = { path, label: null }
+    return { section, trail: parent.path === path ? [parent] : [parent, own] }
   }
   return null
 }

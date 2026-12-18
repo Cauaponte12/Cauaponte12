@@ -12,6 +12,41 @@ const bad = (b) => ({ b, t: 'danger' })
 const neutral = (b) => ({ b, t: 'neutral' })
 
 export const PAGES = {
+  /* ---------------- Dashboard ---------------- */
+  '/dashboard': {
+    overline: 'Visão geral',
+    title: 'Dashboard',
+    actions: [{ label: 'Novo produto', path: '/products/new' }],
+    stats: (d) =>
+      d.dashboard && [
+        ['Intenções de compra', num(d.dashboard.purchaseIntents.total)],
+        ['Valor potencial', formatBRL(d.dashboard.purchaseIntents.potentialValueCents)],
+        ['Clientes cadastrados', num(d.dashboard.customers.total)],
+        ['Aguardando WhatsApp', num(d.dashboard.purchaseIntents.pendingWhatsapp)],
+      ],
+    note: 'Valor potencial soma as intenções de compra não canceladas. Não é faturamento: a venda é concluída pelo vendedor no WhatsApp.',
+    cards: (d) =>
+      d.dashboard && [
+        {
+          eyebrow: 'Catálogo',
+          title: 'Produtos',
+          items: [
+            ['Total', num(d.dashboard.products.total)],
+            ['Ativos', num(d.dashboard.products.active)],
+            ['Rascunhos', num(d.dashboard.products.draft)],
+            ['Inativos', num(d.dashboard.products.inactive)],
+          ],
+          alert:
+            d.dashboard.products.outOfStock + d.dashboard.products.lowStock > 0
+              ? { text: `${d.dashboard.products.outOfStock} sem estoque · ${d.dashboard.products.lowStock} com estoque baixo.`, path: '/inventory' }
+              : null,
+        },
+      ],
+    tableTitle: 'Pedidos recentes · últimos 30 dias',
+    tableLink: { label: 'Ver todos', path: '/orders' },
+    rowsFrom: '/orders',
+  },
+
   /* ---------------- Loja ---------------- */
   '/store-guide': {
     overline: 'Loja',
@@ -39,6 +74,7 @@ export const PAGES = {
     ],
   },
   '/orders': {
+    rowActions: ['Mudar para Em contato', 'Marcar como concluído', 'Cancelar pedido'],
     overline: 'Intenções de compra',
     title: 'Pedidos',
     filters: ['Todos', 'Aguardando', 'Em contato', 'Concluídos', 'Cancelados'],
@@ -59,6 +95,7 @@ export const PAGES = {
     ],
   },
   '/products': {
+    rowActions: ['Editar dados e preço', 'Destacar na entrada', 'Variações e tamanhos', 'Enviar fotos', 'Reordenar fotos', 'Texto alternativo das fotos', 'Desativar produto'],
     overline: 'Catálogo',
     title: 'Produtos',
     actions: [{ label: 'Novo produto', path: '/products/new' }],
@@ -88,6 +125,7 @@ export const PAGES = {
     submit: ['Salvar rascunho', 'Publicar'],
   },
   '/categories': {
+    rowActions: ['Editar categoria'],
     overline: 'Catálogo',
     title: 'Categorias',
     actions: [{ label: 'Nova categoria' }],
@@ -100,6 +138,7 @@ export const PAGES = {
     ],
   },
   '/inventory': {
+    rowActions: ['Ajustar estoque', 'Ver movimentações'],
     overline: 'Operação',
     title: 'Estoque',
     filters: ['Todos', 'Estoque baixo', 'Sem estoque'],
@@ -139,6 +178,7 @@ export const PAGES = {
 
   /* ---------------- Área de membros ---------------- */
   '/courses': {
+    rowActions: ['Editar curso', 'Trocar imagem', 'Remover imagem', 'Novo módulo', 'Editar módulo', 'Excluir módulo', 'Nova aula', 'Editar aula', 'Excluir aula', 'Enviar vídeo ou arquivo da aula', 'Anexar material da aula', 'Reordenar cursos, módulos e aulas'],
     overline: 'Área de membros',
     title: 'Cursos',
     actions: [{ label: 'Novo curso' }],
@@ -151,6 +191,7 @@ export const PAGES = {
     ],
   },
   '/students': {
+    rowActions: ['Ativar ou revogar matrícula', 'Liberar acesso a curso', 'Reenviar e-mail de acesso'],
     overline: 'Área de membros',
     title: 'Alunos',
     actions: [{ label: 'Importar planilha', path: '/students/import' }, { label: 'Matricular aluno' }],
@@ -176,6 +217,7 @@ export const PAGES = {
     submit: ['Importar'],
   },
   '/library': {
+    rowActions: ['Editar material', 'Trocar capa', 'Excluir material'],
     overline: 'Área de membros',
     title: 'Biblioteca',
     actions: [{ label: 'Novo material', path: '/library/new' }],
@@ -201,6 +243,7 @@ export const PAGES = {
     submit: ['Salvar rascunho', 'Publicar'],
   },
   '/showcase': {
+    rowActions: ['Editar coleção', 'Adicionar item', 'Remover item', 'Reordenar itens', 'Reordenar coleções', 'Excluir coleção'],
     overline: 'Área de membros',
     title: 'Vitrine',
     note: 'Coleções exibidas na entrada da área de membros, na ordem abaixo.',
@@ -214,6 +257,7 @@ export const PAGES = {
     ],
   },
   '/subscribers': {
+    rowActions: ['Mudar plano', 'Conceder assinatura', 'Encerrar assinatura'],
     overline: 'Área de membros',
     title: 'Assinantes',
     filters: ['Todas', 'Ativas', 'Em atraso', 'Canceladas', 'Encerradas'],
@@ -228,6 +272,7 @@ export const PAGES = {
 
   /* ---------------- App ---------------- */
   '/mentorship': {
+    rowActions: ['Editar turma', 'Adicionar mentor', 'Matricular membro', 'Criar convite', 'Encontros e materiais', 'Exercícios e correções'],
     overline: 'App · Mentoria',
     title: 'Turmas',
     actions: [{ label: 'Nova turma' }],
@@ -239,6 +284,7 @@ export const PAGES = {
     ],
   },
   '/community': {
+    rowActions: ['Editar círculo', 'Membros e papéis', 'Moderar denúncias', 'Banir membro'],
     overline: 'App · Comunidade',
     title: 'Círculos e moderação',
     actions: [{ label: 'Novo círculo' }],
@@ -251,6 +297,7 @@ export const PAGES = {
     ],
   },
   '/events': {
+    rowActions: ['Editar evento', 'Programação', 'Palestrantes', 'Tipos de ingresso', 'Emitir ingresso', 'Fazer check-in', 'Entregar kit', 'Escalar equipe', 'Copiar estrutura de outro evento'],
     overline: 'App · Imersões',
     title: 'Eventos',
     actions: [{ label: 'Novo evento' }],
@@ -277,6 +324,7 @@ export const PAGES = {
     ],
   },
   '/homem360': {
+    rowActions: ['Editar Palavra do Dia', 'Excluir'],
     overline: 'App · Homem 360',
     title: 'Conteúdo diário',
     filters: ['Palavra do Dia', 'Desafios', 'Ofertas da tela de Planos'],
@@ -329,6 +377,7 @@ export const PAGES = {
     ],
   },
   '/finance/entries': {
+    rowActions: ['Editar lançamento', 'Anexar comprovante', 'Ver comprovante', 'Remover comprovante', 'Excluir lançamento'],
     overline: 'Financeiro',
     title: 'Lançamentos',
     actions: [{ label: 'Novo lançamento' }],
@@ -343,6 +392,7 @@ export const PAGES = {
     ],
   },
   '/finance/payments': {
+    rowActions: ['Sincronizar com o PagBank', 'Estornar pagamento'],
     overline: 'Financeiro',
     title: 'Pagamentos',
     filters: ['Todos', 'Pagos', 'Aguardando', 'Recusados', 'Estornados', 'Expirados'],
@@ -358,6 +408,7 @@ export const PAGES = {
 
   /* ---------------- Configurações ---------------- */
   '/subscriptions': {
+    rowActions: ['Editar plano', 'Acesso por módulo', 'Ativar ou desativar plano'],
     overline: 'Configurações',
     title: 'Assinaturas',
     actions: [{ label: 'Novo plano' }],
@@ -379,9 +430,10 @@ export const PAGES = {
     ],
   },
   '/settings/users': {
+    rowActions: ['Editar usuário', 'Mudar papel', 'Desativar acesso'],
     overline: 'Configurações',
     title: 'Usuários',
-    actions: [{ label: 'Novo usuário' }],
+    actions: [{ label: 'Convidar admin' }],
     filters: ['Todos', 'Clientes', 'Admins', 'Super admins'],
     columns: ['Nome', 'E-mail', 'Papel', 'Situação', 'Cadastro'],
     rows: [
@@ -392,6 +444,7 @@ export const PAGES = {
     ],
   },
   '/settings/centers': {
+    rowActions: ['Editar centro de custo', 'Ativar ou desativar'],
     overline: 'Configurações',
     title: 'Centros de custo',
     actions: [{ label: 'Novo centro de custo' }],
@@ -404,6 +457,7 @@ export const PAGES = {
     ],
   },
   '/settings/categories': {
+    rowActions: ['Editar categoria financeira', 'Ativar ou desativar'],
     overline: 'Configurações',
     title: 'Categorias financeiras',
     actions: [{ label: 'Nova categoria' }],

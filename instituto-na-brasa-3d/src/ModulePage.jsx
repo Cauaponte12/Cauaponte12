@@ -3,16 +3,29 @@ import Icon from './Icon.jsx'
 import { PAGES } from './pages.js'
 import { locate } from './nav.js'
 
+const resolve = (v, data) => (typeof v === 'function' ? v(data) : v)
+const cellText = (v) => (v && typeof v === 'object' ? v.b : v)
+const normCols = (columns) => columns.map((c) => (typeof c === 'string' ? { label: c } : c))
+
 function Cell({ v }) {
   if (v && typeof v === 'object') return <span className={`badge ${v.t}`}>{v.b}</span>
   return v
 }
 
-function Table({ columns, rows, title }) {
-  const cols = columns.map((c) => (typeof c === 'string' ? { label: c } : c))
+function Table({ columns, rows, title, link, onRow, go }) {
+  const cols = normCols(columns)
   return (
     <section className="card">
-      {title && <h3 className="card-title">{title}</h3>}
+      {(title || link) && (
+        <div className="card-head">
+          {title && <h3 className="card-title">{title}</h3>}
+          {link && (
+            <button className="text-link" onClick={() => go(link.path)}>
+              {link.label} →
+            </button>
+          )}
+        </div>
+      )}
       <div className="table-wrap">
         <table className="table">
           <thead>
@@ -22,16 +35,22 @@ function Table({ columns, rows, title }) {
                   {c.label}
                 </th>
               ))}
+              {onRow && <th aria-label="Abrir" />}
             </tr>
           </thead>
           <tbody>
             {rows.map((r, i) => (
-              <tr key={i}>
+              <tr key={i} className={onRow ? 'clickable' : ''} onClick={onRow ? () => onRow(i) : undefined}>
                 {r.map((v, j) => (
                   <td key={j} className={cols[j]?.align === 'right' ? 'r' : ''}>
                     <Cell v={v} />
                   </td>
                 ))}
+                {onRow && (
+                  <td className="r open">
+                    <Icon name="arrow" size={16} />
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -82,11 +101,91 @@ function Form({ fields, submit, onSubmit }) {
   )
 }
 
+function Crumbs({ loc, title, go }) {
+  return (
+    <nav className="crumbs" aria-label="Caminho">
+      <button onClick={() => go('/')}>Início</button>
+      {loc.section.id !== 'dashboard' && (
+        <>
+          <span>›</span>
+          <span>{loc.section.label}</span>
+        </>
+      )}
+      {loc.trail.map((t, i) => (
+        <span key={t.path} className="crumb">
+          <span>›</span>
+          {i < loc.trail.length - 1 ? (
+            <button onClick={() => go(t.path)}>{t.label || PAGES[t.path]?.title}</button>
+          ) : (
+            <b>{title}</b>
+          )}
+        </span>
+      ))}
+    </nav>
+  )
+}
+
+// tela de detalhe de uma linha: os campos da linha e todas as ações reais daquela tela
+function Detail({ loc, data, go, flash }) {
+  const list = PAGES[loc.detailOf]
+  const rows = resolve(list.rows, data) || []
+  const row = rows[loc.index]
+  if (!row) return <p className="note">Item não encontrado.</p>
+  const cols = normCols(list.columns)
+  const title = cellText(row[0])
+  return (
+    <div className="page">
+      <Crumbs loc={loc} title={title} go={go} />
+      <header className="page-head">
+        <div>
+          <small className="overline">{list.title}</small>
+          <h1 className="page-title">{title}</h1>
+        </div>
+        <button className="btn" onClick={() => go(loc.detailOf)}>
+          Voltar para {list.title.toLowerCase()}
+        </button>
+      </header>
+      <section className="card">
+        <dl className="fields">
+          {cols.slice(1).map((c, j) => (
+            <div key={c.label}>
+              <dt>{c.label}</dt>
+              <dd>
+                <Cell v={row[j + 1]} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      {list.rowActions && (
+        <section className="card">
+          <h3 className="card-title">Ações</h3>
+          <div className="action-grid">
+            {list.rowActions.map((a, i) => (
+              <button
+                key={a}
+                className={i === 0 ? 'btn primary' : 'btn'}
+                onClick={() => flash(`Protótipo: "${a}" abre aqui, sem sair do site.`)}
+              >
+                {a}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  )
+}
+
 export default function ModulePage({ path, data, go }) {
-  const page = PAGES[path]
   const loc = locate(path)
+  const page = PAGES[loc?.detailOf ? loc.detailOf : path]
   const [filter, setFilter] = useState(0)
   const [toast, setToast] = useState(null)
+  const flash = (msg) => {
+    setToast(msg)
+    setTimeout(() => setToast(null), 2600)
+  }
 
   if (!page || !loc) {
     return (
@@ -99,30 +198,32 @@ export default function ModulePage({ path, data, go }) {
     )
   }
 
-  const stats = typeof page.stats === 'function' ? page.stats(data) : page.stats
-  const rows = typeof page.rows === 'function' ? page.rows(data) : page.rows
-  const flash = (msg) => {
-    setToast(msg)
-    setTimeout(() => setToast(null), 2600)
+  const toastEl = toast && (
+    <div className="toast" role="status">
+      {toast}
+    </div>
+  )
+
+  if (loc.detailOf) {
+    return (
+      <>
+        <Detail loc={loc} data={data} go={go} flash={flash} />
+        {toastEl}
+      </>
+    )
   }
+
+  // a tabela pode vir de outra tela (o Dashboard mostra os pedidos recentes)
+  const source = page.rowsFrom ? PAGES[page.rowsFrom] : page
+  const listPath = page.rowsFrom || path
+  const stats = resolve(page.stats, data)
+  const cards = resolve(page.cards, data)
+  const rows = resolve(source.rows, data)
+  const onRow = source.rowActions ? (i) => go(`${listPath}/${i + 1}`) : null
 
   return (
     <div className="page">
-      <nav className="crumbs" aria-label="Caminho">
-        <button onClick={() => go('/')}>Início</button>
-        <span>›</span>
-        <span>{loc.section.label}</span>
-        {loc.trail.map((t, i) => (
-          <span key={t.path} className="crumb">
-            <span>›</span>
-            {i < loc.trail.length - 1 ? (
-              <button onClick={() => go(t.path)}>{t.label}</button>
-            ) : (
-              <b>{page.title}</b>
-            )}
-          </span>
-        ))}
-      </nav>
+      <Crumbs loc={loc} title={page.title} go={go} />
 
       <header className="page-head">
         <div>
@@ -145,8 +246,6 @@ export default function ModulePage({ path, data, go }) {
         )}
       </header>
 
-      {page.note && <p className="note">{page.note}</p>}
-
       {page.filters && (
         <div className="filters" role="tablist">
           {page.filters.map((f, i) => (
@@ -167,6 +266,8 @@ export default function ModulePage({ path, data, go }) {
           ))}
         </div>
       )}
+
+      {page.note && <p className="note">{page.note}</p>}
 
       {page.links && (
         <div className="links-grid">
@@ -200,13 +301,42 @@ export default function ModulePage({ path, data, go }) {
         <Form fields={page.form} submit={page.submit} onSubmit={() => flash('Protótipo: nada foi salvo.')} />
       )}
 
-      {page.columns && <Table columns={page.columns} rows={rows} title={page.tableTitle} />}
+      <div className={cards ? 'split' : ''}>
+        {source.columns && (
+          <Table
+            columns={source.columns}
+            rows={rows}
+            title={page.tableTitle}
+            link={page.tableLink}
+            onRow={onRow}
+            go={go}
+          />
+        )}
+        {cards &&
+          cards.map((c) => (
+            <section key={c.title} className="card">
+              <small className="overline">{c.eyebrow}</small>
+              <h3 className="card-title">{c.title}</h3>
+              <dl className="fields two">
+                {c.items.map(([k, v]) => (
+                  <div key={k}>
+                    <dt>{k}</dt>
+                    <dd className="numeral big">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              {c.alert && (
+                <button className="alert" onClick={() => go(c.alert.path)}>
+                  <b>Atenção ao estoque</b>
+                  {c.alert.text}
+                  <span>Ver →</span>
+                </button>
+              )}
+            </section>
+          ))}
+      </div>
 
-      {toast && (
-        <div className="toast" role="status">
-          {toast}
-        </div>
-      )}
+      {toastEl}
     </div>
   )
 }
