@@ -510,27 +510,6 @@ export default function App() {
               )}
             </div>
 
-            <footer className="chips">
-              {SECTORS.map((s) => (
-                <div key={s.id} className="chip-group">
-                  <button className="chip-sector" style={{ color: s.color }} onClick={() => showSector(s.id)}>
-                    {s.name}
-                  </button>
-                  {roomsOf(s.id).map((r) => (
-                    <button
-                      key={r.id}
-                      className={`chip ${roomId === r.id ? 'on' : ''}`}
-                      onClick={() => selectRoom(r.id)}
-                      onMouseEnter={() => setHoverId(r.id)}
-                      onMouseLeave={() => setHoverId(null)}
-                    >
-                      {r.name.replace(' Na Brasa', '')} <b>{r.kpi.value}</b>
-                      {r.kpi.alert && <i className="dot" title={r.kpi.alert} />}
-                    </button>
-                  ))}
-                </div>
-              ))}
-            </footer>
           </main>
         ) : (
           <main className="content">
