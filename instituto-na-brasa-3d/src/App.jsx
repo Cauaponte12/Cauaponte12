@@ -1,10 +1,13 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import Plant, { CameraRig, SEAT_SOLD, SEAT_FREE } from './Plant.jsx'
 import { ROOMS, SECTORS, BUILDING } from './rooms.js'
 import useAdminData from './useAdminData.js'
-import { ADMIN_URL, formatBRL, formatBRLCompact, num } from './api.js'
+import { formatBRL, formatBRLCompact, num } from './api.js'
+import { NAV, locate } from './nav.js'
+import ModulePage from './ModulePage.jsx'
+import Icon from './Icon.jsx'
 
 const CENTER = [BUILDING.w / 2, 0, BUILDING.d / 2]
 
@@ -189,17 +192,17 @@ function AuditorioPanel({ a }) {
   )
 }
 
-function ModuleLinks({ modules }) {
+function ModuleLinks({ modules, go }) {
   return (
     <div className="modules">
-      <small>Abrir no painel</small>
+      <small>Abrir</small>
       <ul>
         {modules.map((m) => (
           <li key={m.href}>
-            <a href={`${ADMIN_URL}${m.href}`} target="_blank" rel="noopener noreferrer">
+            <button onClick={() => go(m.href)}>
               {m.label}
               <span aria-hidden>→</span>
-            </a>
+            </button>
           </li>
         ))}
       </ul>
@@ -207,7 +210,7 @@ function ModuleLinks({ modules }) {
   )
 }
 
-function DashboardStrip({ d }) {
+function DashboardStrip({ d, go }) {
   if (!d) return null
   const items = [
     ['Intenções de compra', num(d.purchaseIntents.total)],
@@ -216,12 +219,10 @@ function DashboardStrip({ d }) {
     ['Aguardando WhatsApp', num(d.purchaseIntents.pendingWhatsapp)],
   ]
   return (
-    <section className="dash" aria-label="Dashboard">
+    <section className="dash" aria-label="Visão geral">
       <header>
         <small>Visão geral</small>
-        <a href={`${ADMIN_URL}/dashboard`} target="_blank" rel="noopener noreferrer">
-          Dashboard →
-        </a>
+        <button onClick={() => go('/orders')}>Ver pedidos →</button>
       </header>
       <div className="dash-grid">
         {items.map(([k, v]) => (
@@ -235,14 +236,89 @@ function DashboardStrip({ d }) {
   )
 }
 
-/* ---------- app ---------- */
+/* ---------- rotas: o mesmo caminho das páginas do admin, depois do # ---------- */
+
+function useHashRoute() {
+  const read = () => window.location.hash.replace(/^#/, '') || '/'
+  const [path, setPath] = useState(read)
+  useEffect(() => {
+    const on = () => setPath(read())
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [])
+  const go = (p) => {
+    window.location.hash = p === '/' ? '' : p
+    setPath(p)
+  }
+  return [path, go]
+}
+
+/* ---------- submenu lateral ---------- */
+
+function SideMenu({ section, path, badges, collapsed, onToggle, onMap, go }) {
+  if (!section) return null
+  const color = SECTORS.find((s) => s.id === section.id)?.color
+  return (
+    <aside className={`side ${collapsed ? 'collapsed' : ''}`} style={{ '--sector': color }}>
+      <div className="side-head">
+        {!collapsed && (
+          <div>
+            <small>Menu</small>
+            <b>{section.label}</b>
+          </div>
+        )}
+        <button className="icon-btn" onClick={onToggle} aria-label={collapsed ? 'Abrir menu' : 'Recolher menu'}>
+          <Icon name={collapsed ? 'arrow' : 'close'} size={18} />
+        </button>
+      </div>
+      <ul>
+        <li>
+          <button className={path === '/' ? 'on' : ''} onClick={onMap} title="Ver na planta">
+            <Icon name="map" />
+            {!collapsed && (
+              <span>
+                <b>Ver na planta</b>
+                <em>Mostra as salas deste setor no 3D</em>
+              </span>
+            )}
+          </button>
+        </li>
+        {section.items.map((it) => {
+          const active = path === it.path || locate(path)?.trail[0]?.path === it.path
+          return (
+            <li key={it.path}>
+              <button className={active ? 'on' : ''} onClick={() => go(it.path)} title={it.label}>
+                <Icon name={it.icon} />
+                {badges[it.path] > 0 && <i className="side-badge">{badges[it.path]}</i>}
+                {!collapsed && (
+                  <span>
+                    <b>{it.label}</b>
+                    <em>{it.desc}</em>
+                  </span>
+                )}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </aside>
+  )
+}
 
 export default function App() {
+  const [path, go] = useHashRoute()
   const [roomId, setRoomId] = useState(null)
   const [sectorId, setSectorId] = useState(null)
   const [hoverId, setHoverId] = useState(null)
+  const [menuId, setMenuId] = useState(null)
+  const [collapsed, setCollapsed] = useState(false)
   const controlsRef = useRef()
   const data = useAdminData(8000)
+
+  const home = path === '/'
+  const pageSection = home ? null : locate(path)?.section
+  const openSection = NAV.find((s) => s.id === (menuId || pageSection?.id)) || null
+  const activeTop = home ? menuId || (roomId ? ROOMS.find((r) => r.id === roomId).sector : sectorId) : pageSection?.id
 
   const rooms = useMemo(() => ROOMS.map((r) => ({ ...r, ...roomData(r, data) })), [data])
   const roomsOf = (id) => rooms.filter((r) => r.sector === id)
@@ -264,11 +340,16 @@ export default function App() {
     return hoverId && !ids.includes(hoverId) ? [...ids, hoverId] : ids
   }, [roomId, sectorId, hoverId])
 
-  // sem número de assento no banco, a planta preenche a partir da frente
   const occupiedSeats = useMemo(() => {
     const sold = data.auditorium ? Math.min(SEATS, data.auditorium.ticketsSold) : 0
     return Array.from({ length: sold }, (_, i) => i)
   }, [data.auditorium])
+
+  // números nos itens do submenu, como o selo vermelho da referência
+  const badges = {
+    '/orders': data.dashboard?.purchaseIntents.pendingWhatsapp ?? 0,
+    '/inventory': (data.dashboard?.products.lowStock ?? 0) + (data.dashboard?.products.outOfStock ?? 0),
+  }
 
   const errorCount = Object.keys(data.errors).length
 
@@ -276,38 +357,58 @@ export default function App() {
     setRoomId(id)
     setSectorId(null)
   }
-  const selectSector = (id) => {
+  const showSector = (id) => {
+    if (!home) go('/')
     setSectorId(id)
     setRoomId(null)
+  }
+  const openMenu = (id) => {
+    setMenuId(id)
+    setCollapsed(false)
+    if (home) {
+      setSectorId(id)
+      setRoomId(null)
+    }
   }
   const goHome = () => {
     setRoomId(null)
     setSectorId(null)
+    setMenuId(null)
+    go('/')
+  }
+  const goPage = (p) => {
+    setMenuId(null)
+    go(p)
   }
 
   return (
     <div className="app">
-      <nav className="topbar">
-        <div className="brand">
+      <header className="topbar">
+        <button className="brand" onClick={goHome}>
           <b>NA BRASA</b>
-          <span>Painel 3D</span>
-        </div>
-        <div className="tabs">
-          <button className={!room && !sectorId ? 'on' : ''} onClick={goHome}>
+          <span>Painel administrativo</span>
+        </button>
+        <nav className="pillbar" aria-label="Menu principal">
+          <button className={home && !activeTop ? 'on' : ''} onClick={goHome}>
+            <Icon name="home" size={16} />
             Início
           </button>
-          {SECTORS.map((s) => (
-            <button
-              key={s.id}
-              className={sector && sector.id === s.id ? 'on' : ''}
-              style={{ '--sector': s.color }}
-              onClick={() => selectSector(s.id)}
-            >
-              <i className="sector-dot" style={{ background: s.color }} />
-              {s.name}
-            </button>
-          ))}
-        </div>
+          {NAV.map((s) => {
+            const color = SECTORS.find((x) => x.id === s.id).color
+            return (
+              <button
+                key={s.id}
+                className={activeTop === s.id ? 'on' : ''}
+                style={{ '--sector': color }}
+                onClick={() => openMenu(s.id)}
+                aria-expanded={openSection?.id === s.id}
+              >
+                <i className="sector-dot" style={{ background: color }} />
+                {s.label}
+              </button>
+            )
+          })}
+        </nav>
         <div
           className={`source ${errorCount ? 'err' : data.source}`}
           title={Object.values(data.errors).join('\n')}
@@ -318,114 +419,125 @@ export default function App() {
             : data.source === 'api'
               ? 'Ao vivo'
               : 'Dados simulados'}
-          {data.atualizadoEm && (
-            <span>
-              {data.atualizadoEm.toLocaleTimeString('pt-BR', {
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit',
-              })}
-            </span>
-          )}
         </div>
-      </nav>
+      </header>
 
-      <div className="stage">
-        <Canvas shadows dpr={[1, 2]} camera={{ position: OVERVIEW.pos, fov: 30 }}>
-          <Plant
-            rooms={rooms}
-            occupiedSeats={occupiedSeats}
-            activeIds={activeIds}
-            onHover={setHoverId}
-            onSelect={selectRoom}
-          />
-          <OrbitControls
-            ref={controlsRef}
-            makeDefault
-            enableDamping
-            minDistance={5}
-            maxDistance={80}
-            maxPolarAngle={Math.PI / 2.15}
-            target={OVERVIEW.look}
-          />
-          <CameraRig view={view} controls={controlsRef} />
-        </Canvas>
-        {!room && !sectorId && <DashboardStrip d={data.dashboard} />}
-        <p className="hint">Clique num setor, sala ou cartão · arraste para girar · role para zoom</p>
-      </div>
+      <div className="body">
+        <SideMenu
+          section={openSection}
+          path={path}
+          badges={badges}
+          collapsed={collapsed}
+          onToggle={() => setCollapsed((c) => !c)}
+          onMap={() => openSection && showSector(openSection.id)}
+          go={goPage}
+        />
 
-      {(room || sectorId) && (
-        <section className="info" style={{ '--sector': sector.color }}>
-          <button className="close" onClick={goHome} aria-label="Fechar">
-            ×
-          </button>
-          <small className="info-sector">
-            <i style={{ background: sector.color }} />
-            {sector.name}
-          </small>
-          {room ? (
-            <>
-              <h2>{room.name}</h2>
-              <span className="muted">{area(room).toFixed(1)} m²</span>
-              <p>{room.desc}</p>
-              {room.id === 'auditorio' ? (
-                <AuditorioPanel a={data.auditorium} />
-              ) : (
-                room.metricas && (
-                  <dl className="metrics">
-                    {room.metricas.map((m) => (
-                      <div key={m.label}>
-                        <dt>{m.label}</dt>
-                        <dd>{m.value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                )
+        {home ? (
+          <main className="home">
+            <div className="stage">
+              <Canvas shadows dpr={[1, 2]} camera={{ position: OVERVIEW.pos, fov: 30 }}>
+                <Plant
+                  rooms={rooms}
+                  occupiedSeats={occupiedSeats}
+                  activeIds={activeIds}
+                  onHover={setHoverId}
+                  onSelect={selectRoom}
+                />
+                <OrbitControls
+                  ref={controlsRef}
+                  makeDefault
+                  enableDamping
+                  minDistance={5}
+                  maxDistance={80}
+                  maxPolarAngle={Math.PI / 2.15}
+                  target={OVERVIEW.look}
+                />
+                <CameraRig view={view} controls={controlsRef} />
+              </Canvas>
+              {!room && !sectorId && <DashboardStrip d={data.dashboard} go={goPage} />}
+              <p className="hint">Clique num setor, sala ou cartão · arraste para girar · role para zoom</p>
+
+              {(room || sectorId) && (
+                <section className="info" style={{ '--sector': sector.color }}>
+                  <button className="close" onClick={() => { setRoomId(null); setSectorId(null) }} aria-label="Fechar">
+                    ×
+                  </button>
+                  <small className="info-sector">
+                    <i style={{ background: sector.color }} />
+                    {sector.name}
+                  </small>
+                  {room ? (
+                    <>
+                      <h2>{room.name}</h2>
+                      <span className="muted">{area(room).toFixed(1)} m²</span>
+                      <p>{room.desc}</p>
+                      {room.id === 'auditorio' ? (
+                        <AuditorioPanel a={data.auditorium} />
+                      ) : (
+                        room.metricas && (
+                          <dl className="metrics">
+                            {room.metricas.map((m) => (
+                              <div key={m.label}>
+                                <dt>{m.label}</dt>
+                                <dd>{m.value}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                        )
+                      )}
+                      <ModuleLinks modules={room.modules} go={goPage} />
+                    </>
+                  ) : (
+                    <>
+                      <h2>{sector.name}</h2>
+                      <span className="muted">
+                        {roomsOf(sector.id).length} {roomsOf(sector.id).length > 1 ? 'salas' : 'sala'} ·{' '}
+                        {roomsOf(sector.id).reduce((s, r) => s + area(r), 0).toFixed(0)} m²
+                      </span>
+                      <ul className="info-rooms">
+                        {roomsOf(sector.id).map((r) => (
+                          <li key={r.id}>
+                            <button onClick={() => selectRoom(r.id)}>
+                              {r.name} <b>{r.kpi.value}</b>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </section>
               )}
-              <ModuleLinks modules={room.modules} />
-            </>
-          ) : (
-            <>
-              <h2>{sector.name}</h2>
-              <span className="muted">
-                {roomsOf(sector.id).length} {roomsOf(sector.id).length > 1 ? 'salas' : 'sala'} ·{' '}
-                {roomsOf(sector.id).reduce((s, r) => s + area(r), 0).toFixed(0)} m²
-              </span>
-              <ul className="info-rooms">
-                {roomsOf(sector.id).map((r) => (
-                  <li key={r.id}>
-                    <button onClick={() => selectRoom(r.id)}>
-                      {r.name} <b>{r.kpi.value}</b>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </section>
-      )}
+            </div>
 
-      <footer className="chips">
-        {SECTORS.map((s) => (
-          <div key={s.id} className="chip-group">
-            <button className="chip-sector" style={{ color: s.color }} onClick={() => selectSector(s.id)}>
-              {s.name}
-            </button>
-            {roomsOf(s.id).map((r) => (
-              <button
-                key={r.id}
-                className={`chip ${roomId === r.id ? 'on' : ''}`}
-                onClick={() => selectRoom(r.id)}
-                onMouseEnter={() => setHoverId(r.id)}
-                onMouseLeave={() => setHoverId(null)}
-              >
-                {r.name.replace(' Na Brasa', '')} <b>{r.kpi.value}</b>
-                {r.kpi.alert && <i className="dot" title={r.kpi.alert} />}
-              </button>
-            ))}
-          </div>
-        ))}
-      </footer>
+            <footer className="chips">
+              {SECTORS.map((s) => (
+                <div key={s.id} className="chip-group">
+                  <button className="chip-sector" style={{ color: s.color }} onClick={() => showSector(s.id)}>
+                    {s.name}
+                  </button>
+                  {roomsOf(s.id).map((r) => (
+                    <button
+                      key={r.id}
+                      className={`chip ${roomId === r.id ? 'on' : ''}`}
+                      onClick={() => selectRoom(r.id)}
+                      onMouseEnter={() => setHoverId(r.id)}
+                      onMouseLeave={() => setHoverId(null)}
+                    >
+                      {r.name.replace(' Na Brasa', '')} <b>{r.kpi.value}</b>
+                      {r.kpi.alert && <i className="dot" title={r.kpi.alert} />}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </footer>
+          </main>
+        ) : (
+          <main className="content">
+            <ModulePage key={path} path={path} data={data} go={goPage} />
+          </main>
+        )}
+      </div>
     </div>
   )
 }
