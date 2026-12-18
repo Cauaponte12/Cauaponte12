@@ -5,7 +5,9 @@ import { useFrame, useThree } from '@react-three/fiber'
 import {
   ROOMS,
   BASE_ROOMS,
-  SCALE,
+  LAYOUT,
+  mapX,
+  mapZ,
   SECTORS,
   WALLS,
   INNER_WALLS,
@@ -14,9 +16,9 @@ import {
   BUILDING,
 } from './rooms.js'
 
-// A mobília é desenhada nas medidas da planta base, dentro de um grupo esticado por SCALE no chão.
-// Este contexto desfaz a escala no tamanho de cada peça: ela muda de lugar, mas não de tamanho.
-const Unstretch = createContext(1)
+// A mobília é desenhada nas medidas da planta base, dentro de grupos esticados no chão (LAYOUT).
+// Este contexto desfaz o esticamento no tamanho de cada peça: ela muda de lugar, mas não de tamanho.
+const Unstretch = createContext({ x: 1, z: 1 })
 
 const C = {
   extWall: '#36302c',
@@ -103,7 +105,7 @@ function Block({ p, s, color, emissive, ei = 0, rough = 0.6, metal = 0, shadow =
   const u = useContext(Unstretch)
   return (
     <mesh position={p} castShadow={shadow} receiveShadow>
-      <boxGeometry args={[s[0] / u, s[1], s[2] / u]} />
+      <boxGeometry args={[s[0] / u.x, s[1], s[2] / u.z]} />
       <meshStandardMaterial
         color={color}
         emissive={emissive || '#000000'}
@@ -118,8 +120,8 @@ function Block({ p, s, color, emissive, ei = 0, rough = 0.6, metal = 0, shadow =
 function Cylinder({ p, r, h, color }) {
   const u = useContext(Unstretch)
   return (
-    <mesh position={p} castShadow receiveShadow>
-      <cylinderGeometry args={[r / u, r / u, h, 28]} />
+    <mesh position={p} scale={[1 / u.x, 1, 1 / u.z]} castShadow receiveShadow>
+      <cylinderGeometry args={[r, r, h, 28]} />
       <meshStandardMaterial color={color} roughness={0.5} />
     </mesh>
   )
@@ -284,19 +286,30 @@ function RoomCard({ room, active, onSelect, onHover }) {
       </mesh>
       <Html position={[0, CARD_Y, 0]} zIndexRange={[20, 10]}>
         <div
-          className={`kpi-card ${active ? 'active' : ''}`}
+          className={`kpi-card ${active ? 'active' : 'compact'}`}
           style={{ '--sector': sector.color }}
           onClick={() => onSelect(room.id)}
           onMouseEnter={() => onHover(room.id)}
           onMouseLeave={() => onHover(null)}
         >
-          <small>
-            <i style={{ background: sector.color }} />
-            {room.name}
-          </small>
-          <strong>{k.value}</strong>
-          <span>{k.label}</span>
-          {k.alert && <em>{k.alert}</em>}
+          {active ? (
+            <>
+              <small>
+                <i style={{ background: sector.color }} />
+                {room.name}
+              </small>
+              <strong>{k.value}</strong>
+              <span>{k.label}</span>
+              {k.alert && <em>{k.alert}</em>}
+            </>
+          ) : (
+            <>
+              <i className="pin" style={{ background: sector.color }} />
+              <span className="name">{room.name.replace(' Na Brasa', '')}</span>
+              <b>{k.value}</b>
+              {k.alert && <i className="alert-dot" title={k.alert} />}
+            </>
+          )}
         </div>
       </Html>
     </group>
@@ -362,7 +375,7 @@ function Plant3({ p }) {
   return (
     <group position={p}>
       <Cylinder p={[0, 0.2, 0]} r={0.18} h={0.4} color="#1a1816" />
-      <mesh position={[0, 0.62, 0]} scale={[1 / u, 1, 1 / u]} castShadow>
+      <mesh position={[0, 0.62, 0]} scale={[1 / u.x, 1, 1 / u.z]} castShadow>
         <sphereGeometry args={[0.32, 12, 10]} />
         <meshStandardMaterial color="#3f6b35" roughness={0.8} />
       </mesh>
@@ -659,7 +672,7 @@ export default function Plant({ rooms, occupiedSeats, activeIds, onHover, onSele
       <pointLight position={[acx, 3.2, 2.4]} intensity={14} distance={14} color="#ff8a3d" />
 
       <GlowBase />
-      <TexturedFloor x0={0.15 * SCALE} z0={0.15 * SCALE} x1={16.7 * SCALE} z1={13.85 * SCALE} kind="tile" />
+      <TexturedFloor x0={mapX(0.15)} z0={mapZ(0.15)} x1={mapX(16.7)} z1={mapZ(13.85)} kind="tile" />
       <TexturedFloor {...HALL} kind="tile" y={0.008} />
 
       {rooms.map((room) => (
@@ -682,8 +695,9 @@ export default function Plant({ rooms, occupiedSeats, activeIds, onHover, onSele
         <GlassWall key={`gw-${i}`} x1={x1} z1={z1} x2={x2} z2={z2} />
       ))}
 
-      <Unstretch.Provider value={SCALE}>
-        <group scale={[SCALE, 1, SCALE]}>
+      {/* salas: esticadas por SL na largura */}
+      <Unstretch.Provider value={{ x: LAYOUT.SL, z: LAYOUT.SZ }}>
+        <group scale={[LAYOUT.SL, 1, LAYOUT.SZ]}>
           <Financeiro />
           <Dev />
           <Cozinha />
@@ -691,10 +705,15 @@ export default function Plant({ rooms, occupiedSeats, activeIds, onHover, onSele
           <Reuniao />
           <Atendimento />
           <Estudio />
-          <Auditorium occupied={occupied} />
           <Html position={[-1.6, 0.2, 6.6]} center zIndexRange={[5, 0]}>
             <div className="entrance">ENTRADA →</div>
           </Html>
+        </group>
+      </Unstretch.Provider>
+      {/* auditório: esticado por SA a partir da parede que divide os dois lados */}
+      <Unstretch.Provider value={{ x: LAYOUT.SA, z: LAYOUT.SZ }}>
+        <group position={[LAYOUT.SPLIT * (LAYOUT.SL - LAYOUT.SA), 0, 0]} scale={[LAYOUT.SA, 1, LAYOUT.SZ]}>
+          <Auditorium occupied={occupied} />
         </group>
       </Unstretch.Provider>
 
@@ -713,19 +732,73 @@ export default function Plant({ rooms, occupiedSeats, activeIds, onHover, onSele
   )
 }
 
-/* ---------- câmera animada até a sala ou setor escolhido ---------- */
+/* ---------- câmera: enquadra a área escolhida no tamanho da tela ---------- */
+
+/**
+ * Acha a distância em que todos os cantos da área (com a altura dos cartões) cabem na tela,
+ * respeitando as margens (em fração da tela, 0 a 1) ocupadas pelos painéis por cima do 3D.
+ */
+function fitView({ box, dir, margins }, size, fov) {
+  const [x0, z0, x1, z1] = box
+  const center = new THREE.Vector3((x0 + x1) / 2, 0.8, (z0 + z1) / 2)
+  const d = new THREE.Vector3(...dir).normalize()
+  const pts = []
+  for (const x of [x0, x1]) for (const z of [z0, z1]) for (const y of [0, CARD_Y]) pts.push(new THREE.Vector3(x, y, z))
+  const aspect = size.width / size.height
+  const cam = new THREE.PerspectiveCamera(fov, aspect, 0.1, 2000)
+  const m = { left: 0.03, right: 0.03, top: 0.05, bottom: 0.04, ...margins }
+  // área livre da tela, em coordenadas de -1 a 1
+  const free = { x0: -1 + 2 * m.left, x1: 1 - 2 * m.right, y0: -1 + 2 * m.bottom, y1: 1 - 2 * m.top }
+  const v = new THREE.Vector3()
+  const extent = (dist) => {
+    cam.position.copy(center).addScaledVector(d, dist)
+    cam.lookAt(center)
+    cam.updateMatrixWorld()
+    const e = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity }
+    for (const p of pts) {
+      v.copy(p).project(cam)
+      e.x0 = Math.min(e.x0, v.x)
+      e.x1 = Math.max(e.x1, v.x)
+      e.y0 = Math.min(e.y0, v.y)
+      e.y1 = Math.max(e.y1, v.y)
+    }
+    return e
+  }
+  // 1) a menor distância em que a planta cabe na largura e na altura livres
+  let lo = 2
+  let hi = 800
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2
+    const e = extent(mid)
+    if (e.x1 - e.x0 <= free.x1 - free.x0 && e.y1 - e.y0 <= free.y1 - free.y0) hi = mid
+    else lo = mid
+  }
+  // 2) desliza a câmera para a planta ficar no meio da área livre
+  const e = extent(hi)
+  const dx = (free.x0 + free.x1) / 2 - (e.x0 + e.x1) / 2
+  const dy = (free.y0 + free.y1) / 2 - (e.y0 + e.y1) / 2
+  const halfH = Math.tan(THREE.MathUtils.degToRad(fov / 2)) * hi
+  const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0)
+  const up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1)
+  const shift = right.multiplyScalar(-dx * halfH * aspect).add(up.multiplyScalar(-dy * halfH))
+  const look = center.clone().add(shift)
+  return { pos: look.clone().addScaledVector(d, hi), look }
+}
 
 export function CameraRig({ view, controls }) {
-  const { camera } = useThree()
+  const { camera, size } = useThree()
   const active = useRef(false)
   const goal = useRef(new THREE.Vector3())
   const look = useRef(new THREE.Vector3())
 
+  // recalcula quando muda a área escolhida ou o tamanho da tela
   useEffect(() => {
-    goal.current.set(...view.pos)
-    look.current.set(...view.look)
+    const margins = typeof view.margins === 'function' ? view.margins(size) : view.margins
+    const fit = fitView({ ...view, margins }, size, camera.fov)
+    goal.current.copy(fit.pos)
+    look.current.copy(fit.look)
     active.current = true
-  }, [view])
+  }, [view, size.width, size.height, camera.fov])
 
   // o usuário assumir o controle interrompe a animação
   useEffect(() => {
@@ -741,8 +814,8 @@ export function CameraRig({ view, controls }) {
   useFrame(() => {
     const c = controls.current
     if (!c || !active.current) return
-    camera.position.lerp(goal.current, 0.08)
-    c.target.lerp(look.current, 0.08)
+    camera.position.lerp(goal.current, 0.1)
+    c.target.lerp(look.current, 0.1)
     c.update()
     if (
       camera.position.distanceTo(goal.current) < 0.02 &&

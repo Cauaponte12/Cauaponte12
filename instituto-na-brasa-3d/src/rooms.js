@@ -136,23 +136,30 @@ const BASE_GLASS_WALLS = [
 ]
 
 /* ---------- escala da planta ----------
- * As medidas acima são a planta base. SCALE aumenta salas, corredor, auditório e paredes sem
- * aumentar a mobília (Plant.jsx desenha a mobília com o tamanho real), para sobrar espaço.
+ * As medidas acima são a planta base. O lado das salas (x até SPLIT) cresce mais que o auditório,
+ * para as sete salas não ficarem espremidas; a profundidade cresce igual para os dois lados.
+ * A mobília não cresce: Plant.jsx a desenha no tamanho real, só mudando de lugar.
  */
-export const SCALE = 1.35
-const k = (v) => Math.round(v * SCALE * 1000) / 1000
-const seg = ([x1, z1, x2, z2, t]) => [k(x1), k(z1), k(x2), k(z2), t]
+export const LAYOUT = { SPLIT: 16.9, SL: 1.7, SA: 1.25, SZ: 1.45 }
+const { SPLIT, SL, SA, SZ } = LAYOUT
+const r3 = (v) => Math.round(v * 1000) / 1000
+export const mapX = (x) => r3(x <= SPLIT ? x * SL : SPLIT * SL + (x - SPLIT) * SA)
+export const mapZ = (z) => r3(z * SZ)
+const seg = ([x1, z1, x2, z2, t]) => [mapX(x1), mapZ(z1), mapX(x2), mapZ(z2), t]
 
-export const BUILDING = { ...BASE_BUILDING, w: k(BASE_BUILDING.w), d: k(BASE_BUILDING.d) }
-export const ROOMS = BASE_ROOMS.map((r) => ({
-  ...r,
-  x0: k(r.x0),
-  z0: k(r.z0),
-  x1: k(r.x1),
-  z1: k(r.z1),
-  card: [k(r.card[0]), k(r.card[1])],
-}))
-export const HALL = { x0: k(BASE_HALL.x0), z0: k(BASE_HALL.z0), x1: k(BASE_HALL.x1), z1: k(BASE_HALL.z1) }
+export const BUILDING = { ...BASE_BUILDING, w: mapX(BASE_BUILDING.w), d: mapZ(BASE_BUILDING.d) }
+export const ROOMS = BASE_ROOMS.map((r) => {
+  const sx = r.x0 >= SPLIT ? SA : SL
+  return {
+    ...r,
+    x0: mapX(r.x0),
+    z0: mapZ(r.z0),
+    x1: mapX(r.x1),
+    z1: mapZ(r.z1),
+    card: [r3(r.card[0] * sx), r3(r.card[1] * SZ)],
+  }
+})
+export const HALL = { x0: mapX(BASE_HALL.x0), z0: mapZ(BASE_HALL.z0), x1: mapX(BASE_HALL.x1), z1: mapZ(BASE_HALL.z1) }
 export const WALLS = BASE_WALLS.map(seg)
 export const INNER_WALLS = BASE_INNER_WALLS.map(seg)
 export const GLASS_WALLS = BASE_GLASS_WALLS.map(seg)

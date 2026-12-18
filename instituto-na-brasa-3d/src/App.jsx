@@ -2,30 +2,30 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import Plant, { CameraRig, SEAT_SOLD, SEAT_FREE } from './Plant.jsx'
-import { ROOMS, SECTORS, BUILDING, SCALE } from './rooms.js'
+import { ROOMS, SECTORS, BUILDING } from './rooms.js'
 import useAdminData from './useAdminData.js'
 import { formatBRL, formatBRLCompact, num } from './api.js'
 import { NAV, DASHBOARD, locate } from './nav.js'
 import ModulePage from './ModulePage.jsx'
 import Icon from './Icon.jsx'
 
-const CENTER = [BUILDING.w / 2, 0, BUILDING.d / 2]
-
-// vista de cima da maquete inteira, levemente inclinada
-const OVERVIEW = {
-  pos: [CENTER[0] - 4 * SCALE, 40 * SCALE, CENTER[2] + 17 * SCALE],
-  look: [CENTER[0], 1.0, CENTER[2] + 0.3 * SCALE],
-}
-
 const SEATS = 150
 
-// enquadra uma área retangular (uma sala ou o conjunto de salas de um setor)
+// A câmera enquadra sozinha a área pedida no tamanho da tela (ver fitView em Plant.jsx).
+// dir é o ângulo de onde se olha; margins é o espaço tomado pelos painéis por cima do 3D.
+const OVERVIEW = {
+  box: [0, 0, BUILDING.w, BUILDING.d],
+  dir: [-2.5, 40, 17],
+  margins: (size) => ({ top: Math.min(0.3, 150 / size.height) }),
+}
+
+// enquadra uma sala ou o conjunto de salas de um setor, deixando livre o painel da direita
 function viewForBox(x0, z0, x1, z1) {
-  const cx = (x0 + x1) / 2
-  const cz = (z0 + z1) / 2
-  const size = Math.max(x1 - x0, (z1 - z0) * 1.6)
-  const dist = size * 1.15 + 6
-  return { pos: [cx - dist * 0.12, dist * 1.1, cz + dist * 0.5], look: [cx, 1.0, cz] }
+  return {
+    box: [x0, z0, x1, z1],
+    dir: [-0.12, 1.1, 0.5],
+    margins: (size) => ({ right: Math.min(0.45, 380 / size.width), top: 0.06, bottom: 0.06 }),
+  }
 }
 
 function boxOf(rooms) {
@@ -440,7 +440,7 @@ export default function App() {
         {home ? (
           <main className="home">
             <div className="stage">
-              <Canvas shadows dpr={[1, 2]} camera={{ position: OVERVIEW.pos, fov: 30 }}>
+              <Canvas shadows dpr={[1, 2]} camera={{ position: [BUILDING.w / 2 - 20, 90, BUILDING.d / 2 + 40], fov: 30 }}>
                 <Plant
                   rooms={rooms}
                   occupiedSeats={occupiedSeats}
@@ -453,9 +453,9 @@ export default function App() {
                   makeDefault
                   enableDamping
                   minDistance={5}
-                  maxDistance={110}
+                  maxDistance={200}
                   maxPolarAngle={Math.PI / 2.15}
-                  target={OVERVIEW.look}
+                  target={[BUILDING.w / 2, 0.8, BUILDING.d / 2]}
                 />
                 <CameraRig view={view} controls={controlsRef} />
               </Canvas>
