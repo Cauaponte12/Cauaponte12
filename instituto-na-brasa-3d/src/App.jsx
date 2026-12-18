@@ -4,15 +4,16 @@ import { OrbitControls } from '@react-three/drei'
 import Plant, { CameraRig } from './Plant.jsx'
 import { ROOMS } from './rooms.js'
 
-// olhar deslocado para a esquerda: o prédio fica à direita do painel lateral
-const OVERVIEW = { pos: [9.5, 13, 13.5], look: [4.2, 0, 3.6] }
+// vista quase de cima, como a planta de referência; deslocada para o prédio
+// ficar à direita do painel lateral
+const OVERVIEW = { pos: [6.8, 19, 10.5], look: [6.8, 0, 3.6] }
 
 function viewFor(room) {
   const cx = (room.x0 + room.x1) / 2
   const cz = (room.z0 + room.z1) / 2
   const size = Math.max(room.x1 - room.x0, room.z1 - room.z0)
   const dist = size * 1.3 + 3
-  return { pos: [cx + dist * 0.55, dist * 0.9, cz + dist * 0.85], look: [cx, 0, cz] }
+  return { pos: [cx + dist * 0.25, dist * 1.15, cz + dist * 0.7], look: [cx, 0, cz] }
 }
 
 export default function App() {
