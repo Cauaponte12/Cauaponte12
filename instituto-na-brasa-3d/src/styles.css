@@ -1,0 +1,60 @@
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; width: 100%; overflow: hidden; }
+body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: #ece8e0; color: #1d1a18; }
+
+.app { position: relative; height: 100%; width: 100%; }
+
+.panel {
+  position: absolute; top: 16px; left: 16px; width: 220px; max-height: calc(100% - 32px);
+  overflow: auto; background: rgba(255,255,255,0.88); border-radius: 12px; padding: 14px;
+  box-shadow: 0 6px 24px rgba(0,0,0,0.12);
+}
+.panel header small { letter-spacing: 3px; color: #7a6a5c; font-size: 11px; }
+.panel h1 { margin: 2px 0 4px; font-size: 26px; letter-spacing: 1px; }
+.panel header p { margin: 0 0 12px; font-size: 12px; color: #6b5f55; }
+.panel ul { list-style: none; padding: 0; margin: 8px 0 0; }
+.panel li { margin: 4px 0; }
+
+.nav {
+  display: block; width: 100%; text-align: left; padding: 8px 10px; border-radius: 8px;
+  border: 1px solid transparent; background: transparent; cursor: pointer; font-size: 14px; color: #1d1a18;
+}
+.nav:hover { background: #f1ece4; }
+.nav.on { background: #1d1a18; color: #f3efe8; }
+
+.info {
+  position: absolute; bottom: 48px; right: 16px; width: 300px; background: #1d1a18; color: #f3efe8;
+  border-radius: 12px; padding: 16px; box-shadow: 0 6px 24px rgba(0,0,0,0.25);
+}
+.info strong { display: block; font-size: 17px; color: #ff8a3d; }
+.info span { font-size: 13px; color: #cfc6b9; }
+.info p { font-size: 14px; line-height: 1.4; margin: 8px 0 0; }
+
+.hint {
+  position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+  font-size: 12px; color: #6b5f55; background: rgba(255,255,255,0.7); padding: 4px 10px; border-radius: 999px;
+}
+
+.room-label {
+  white-space: nowrap; font-size: 12px; font-weight: 600; color: #f3efe8;
+  background: rgba(29,26,24,0.75); padding: 3px 8px; border-radius: 6px; pointer-events: none;
+  text-align: center; line-height: 1.2; transition: background 0.2s;
+}
+.room-label span { display: block; font-size: 10px; font-weight: 400; color: #d9c7b0; }
+.room-label.active { background: #e0561c; }
+
+.logo-tag {
+  font-family: Impact, 'Arial Black', sans-serif; font-size: 22px; color: #ff8a3d;
+  text-shadow: 0 0 8px rgba(224,86,28,0.7); pointer-events: none; white-space: nowrap;
+}
+.logo-tag.big { font-size: 20px; color: #f3efe8; }
+
+.entrance {
+  font-size: 11px; font-weight: 700; letter-spacing: 1px; color: #1d1a18; pointer-events: none;
+  white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+  .panel { width: 180px; padding: 10px; }
+  .info { left: 16px; right: 16px; width: auto; bottom: 44px; }
+}
