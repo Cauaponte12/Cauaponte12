@@ -9,7 +9,7 @@ const C = {
   innerWall: '#4a423c',
   woodDark: '#3a2a1e',
   slat: '#7a5235',
-  ember: '#e0561c',
+  ember: '#fb6f1a',
   marble: '#1f1d1c',
   steel: '#8e959c',
   chair: '#22201e',
@@ -20,8 +20,8 @@ const C = {
 const sectorOf = (room) => SECTORS.find((s) => s.id === room.sector)
 
 // cores das cadeiras do auditório: vendida x livre
-export const SEAT_SOLD = '#e0561c'
-export const SEAT_FREE = '#4a4540'
+export const SEAT_SOLD = '#fb6f1a'
+export const SEAT_FREE = '#3a3531'
 
 /* ---------- texturas procedurais (sem arquivos de imagem) ---------- */
 
@@ -445,7 +445,7 @@ function Loja() {
   const products = []
   for (const [tx, tz] of [[2.4, 9.6], [2.4, 11.6]]) {
     products.push(<Block key={`t${tz}`} p={[tx, 0.4, tz]} s={[1.5, 0.8, 0.9]} color={C.woodDark} />)
-    const colors = ['#e0561c', '#1d1a18', '#f2b134', '#ecebe6']
+    const colors = ['#fb6f1a', '#1d1a18', '#f2b134', '#ecebe6']
     colors.forEach((c, i) =>
       products.push(
         <Block key={`p${tz}-${i}`} p={[tx - 0.5 + i * 0.33, 0.9, tz]} s={[0.22, 0.2, 0.3]} color={c} />,
@@ -466,7 +466,7 @@ function Loja() {
       <Block p={[4.1, 0.55, 9.9]} s={[0.04, 1.1, 0.04]} color={C.steel} metal={0.5} />
       <Block p={[4.1, 0.55, 12.1]} s={[0.04, 1.1, 0.04]} color={C.steel} metal={0.5} />
       {[10.2, 10.6, 11.0, 11.4, 11.8].map((z, i) => (
-        <Block key={`r${z}`} p={[4.1, 0.75, z]} s={[0.05, 0.6, 0.32]} color={i % 2 ? '#1d1a18' : '#e0561c'} />
+        <Block key={`r${z}`} p={[4.1, 0.75, z]} s={[0.05, 0.6, 0.32]} color={i % 2 ? '#1d1a18' : '#fb6f1a'} />
       ))}
     </>
   )

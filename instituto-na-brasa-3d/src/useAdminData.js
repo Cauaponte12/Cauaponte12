@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
-import { fetchAuditorio, fetchSalas, usingMock } from './api.js'
+import { fetchPanel, usingMock } from './api.js'
 
 // Busca os dados do painel e atualiza a cada `intervalMs`.
 export default function useAdminData(intervalMs = 10000) {
   const [state, setState] = useState({
-    auditorio: null,
-    salas: null,
+    dashboard: null,
+    finance: null,
+    auditorium: null,
+    errors: {},
     atualizadoEm: null,
-    error: null,
     source: usingMock ? 'simulado' : 'api',
   })
 
@@ -15,18 +16,19 @@ export default function useAdminData(intervalMs = 10000) {
     let alive = true
     async function load() {
       try {
-        const [auditorio, resumo] = await Promise.all([fetchAuditorio(), fetchSalas()])
+        const next = await fetchPanel()
         if (!alive) return
+        // mantém o último valor bom de uma rota que falhou nesta rodada
         setState((s) => ({
           ...s,
-          auditorio,
-          salas: resumo.salas,
+          dashboard: next.dashboard ?? s.dashboard,
+          finance: next.finance ?? s.finance,
+          auditorium: 'auditorium' in next ? next.auditorium : s.auditorium,
+          errors: next.errors,
           atualizadoEm: new Date(),
-          error: null,
         }))
       } catch (err) {
-        // mantém os últimos dados na tela e mostra o erro
-        if (alive) setState((s) => ({ ...s, error: err.message }))
+        if (alive) setState((s) => ({ ...s, errors: { geral: err.message } }))
       }
     }
     load()

@@ -1,152 +1,113 @@
-// Camada de dados do painel 3D.
+// Camada de dados do painel 3D, ligada à API do painel administrador (/api/v1/admin/*).
 //
-// Com VITE_API_BASE definida (ex.: https://admin.nabrasa.com.br/api), os dados vêm do
-// backend do painel administrador. Sem ela, o painel usa dados simulados, para demonstração.
-// O formato esperado de cada rota está descrito em API.md.
+// VITE_API_BASE: base da API. Dentro do próprio admin, use "/api/v1": o navegador já manda o
+//   cookie da sessão do admin. Sem ela, o painel usa dados simulados nos mesmos formatos.
+// VITE_ADMIN_URL: endereço do painel, para os links "Abrir no painel".
+//
+// Rotas usadas (envelope { data }, dinheiro em centavos — ver docs/API.md do nabrasa-admin):
+//   GET /admin/dashboard            KPIs da loja (já existe)
+//   GET /admin/finance/summary      entradas, saídas e saldo do mês (já existe)
+//   GET /admin/events/auditorium    ocupação, ingressos e faturamento (nova, branch do admin)
 
 const API_BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '')
+export const ADMIN_URL = (import.meta.env.VITE_ADMIN_URL || 'https://admin.nabrasaimersao.com.br').replace(
+  /\/$/,
+  '',
+)
 
 export const usingMock = !API_BASE
 
-async function getJson(path) {
+async function getData(path) {
   const res = await fetch(`${API_BASE}${path}`, {
-    credentials: 'include', // reaproveita a sessão do admin no navegador
+    credentials: 'include',
     headers: { Accept: 'application/json' },
   })
-  if (!res.ok) throw new Error(`${path} respondeu ${res.status}`)
-  return res.json()
+  const body = await res.json().catch(() => null)
+  if (!res.ok) throw new Error(body?.error?.message || `${path} respondeu ${res.status}`)
+  return body?.data ?? null
 }
 
-/* ---------- formatação ---------- */
+/* ---------- formatação (dinheiro sempre em centavos, como no admin) ---------- */
 
-export const brl = (n) =>
-  n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: n >= 1000 ? 0 : 2 })
+export const formatBRL = (cents) =>
+  (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
-export const brlCompact = (n) =>
-  n >= 1000 ? `R$ ${(n / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : brl(n)
-
-/* ---------- dados simulados ---------- */
-
-const CAPACIDADE = 150
-const PRECO_INGRESSO = 200
-
-// sorteio fixo, para os assentos simulados não mudarem a cada recarga
-function seeded(seed) {
-  let s = seed
-  return () => {
-    s = (s * 16807) % 2147483647
-    return (s - 1) / 2147483646
-  }
+export const formatBRLCompact = (cents) => {
+  const reais = cents / 100
+  if (Math.abs(reais) >= 1000)
+    return `R$ ${(reais / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil`
+  return formatBRL(cents)
 }
 
-// ordem de venda simulada: fileiras da frente primeiro, com algumas vagas soltas
-const ORDEM_ASSENTOS = (() => {
-  const rnd = seeded(42)
-  return Array.from({ length: CAPACIDADE }, (_, i) => i)
-    .map((i) => ({ i, peso: Math.floor(i / 15) + rnd() * 3.5 }))
-    .sort((a, b) => a.peso - b.peso)
-    .map((x) => x.i)
-})()
+export const num = (n) => n.toLocaleString('pt-BR')
 
-let vendidosMock = 118
+/* ---------- dados simulados, nos formatos reais da API ---------- */
 
-function mockAuditorio() {
-  // simula vendas acontecendo enquanto o painel está aberto
-  if (vendidosMock < CAPACIDADE && Math.random() < 0.6) vendidosMock += 1
-  return {
-    evento: { id: 'evt-0127', nome: 'Encontro Na Brasa: Liderança', data: '2027-01-16T19:30:00-03:00' },
-    capacidade: CAPACIDADE,
-    ingressosVendidos: vendidosMock,
-    faturamento: vendidosMock * PRECO_INGRESSO,
-    assentosOcupados: ORDEM_ASSENTOS.slice(0, vendidosMock),
-  }
-}
+let soldMock = 118
 
-function mockSalas() {
-  return {
-    atualizadoEm: new Date().toISOString(),
-    salas: {
-      financeiro: {
-        kpi: { label: 'Faturamento do mês', value: 'R$ 104,5 mil', alert: '3 boletos vencidos' },
-        metricas: [
-          { label: 'Faturamento do mês', value: 'R$ 104.500' },
-          { label: 'A receber', value: 'R$ 32.800' },
-          { label: 'Despesas do mês', value: 'R$ 41.200' },
-          { label: 'Boletos vencidos', value: '3' },
-        ],
+const mock = {
+  dashboard: () => ({
+    products: { total: 48, active: 41, inactive: 3, draft: 4, lowStock: 3, outOfStock: 2 },
+    customers: { total: 1284 },
+    purchaseIntents: { total: 312, pendingWhatsapp: 7, potentialValueCents: 18_240_000 },
+  }),
+  finance: () => ({
+    period: { from: '2026-12-01', to: '2026-12-31' },
+    totals: { income: 10_450_000, expense: 4_120_000, balance: 6_330_000 },
+  }),
+  auditorium: () => {
+    // simula vendas acontecendo enquanto o painel está aberto
+    if (soldMock < 150 && Math.random() < 0.6) soldMock += 1
+    const vip = Math.min(30, Math.round(soldMock * 0.2))
+    const geral = soldMock - vip
+    const confirmedVip = Math.max(0, vip - 2)
+    const confirmedGeral = Math.max(0, geral - 6)
+    return {
+      event: {
+        id: 'evt-demo',
+        title: 'Imersão Na Brasa',
+        edition: '3ª edição',
+        startsAt: '2027-01-16T22:30:00.000Z',
+        timezone: 'America/Sao_Paulo',
+        venue: 'Auditório Na Brasa',
+        city: 'São Paulo',
       },
-      dev: {
-        kpi: { label: 'Tarefas na sprint', value: '12 tarefas', alert: '2 bugs críticos' },
-        metricas: [
-          { label: 'Tarefas na sprint', value: '12' },
-          { label: 'Concluídas', value: '7' },
-          { label: 'Bugs críticos', value: '2' },
-          { label: 'Deploys na semana', value: '4' },
-        ],
-      },
-      cozinha: {
-        kpi: { label: 'Itens em estoque', value: '42 itens', alert: '2 para repor' },
-        metricas: [
-          { label: 'Itens em estoque', value: '42' },
-          { label: 'Para repor', value: '2' },
-          { label: 'Última compra', value: '16/12' },
-        ],
-      },
-      loja: {
-        kpi: { label: 'Vendas do mês', value: 'R$ 18,2 mil', alert: '5 produtos sem estoque' },
-        metricas: [
-          { label: 'Vendas do mês', value: 'R$ 18.200' },
-          { label: 'Pedidos', value: '64' },
-          { label: 'Ticket médio', value: 'R$ 284' },
-          { label: 'Produtos sem estoque', value: '5' },
-        ],
-      },
-      reuniao: {
-        kpi: { label: 'Reuniões hoje', value: '4 reuniões', alert: '1 sem confirmação' },
-        metricas: [
-          { label: 'Reuniões hoje', value: '4' },
-          { label: 'Próxima', value: '14:00' },
-          { label: 'Sem confirmação', value: '1' },
-        ],
-      },
-      atendimento: {
-        kpi: { label: 'Atendimentos hoje', value: '6 atendimentos', alert: null },
-        metricas: [
-          { label: 'Atendimentos hoje', value: '6' },
-          { label: 'Em espera', value: '2' },
-          { label: 'Tempo médio', value: '18 min' },
-        ],
-      },
-      estudio: {
-        kpi: { label: 'Episódios no mês', value: '5 episódios', alert: '1 para editar' },
-        metricas: [
-          { label: 'Episódios no mês', value: '5' },
-          { label: 'Para editar', value: '1' },
-          { label: 'Próxima gravação', value: '19/12 às 10:00' },
-        ],
-      },
-    },
-  }
+      capacity: 150,
+      ticketsSold: soldMock,
+      confirmed: confirmedVip + confirmedGeral,
+      reserved: soldMock - confirmedVip - confirmedGeral,
+      checkedIn: 0,
+      available: 150 - soldMock,
+      revenueCents: confirmedVip * 50_000 + confirmedGeral * 20_000,
+      ticketTypes: [
+        { id: 'vip', name: 'VIP', priceCents: 50_000, capacity: 30, sold: vip, confirmed: confirmedVip, reserved: vip - confirmedVip, revenueCents: confirmedVip * 50_000 },
+        { id: 'geral', name: 'Geral', priceCents: 20_000, capacity: 120, sold: geral, confirmed: confirmedGeral, reserved: geral - confirmedGeral, revenueCents: confirmedGeral * 20_000 },
+      ],
+    }
+  },
 }
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 
-/* ---------- rotas ---------- */
-
-// GET /admin/auditorio/resumo
-export async function fetchAuditorio() {
+/**
+ * Busca as três rotas de uma vez. Cada uma falha sozinha: o que voltar com erro fica em `errors`
+ * e o resto do painel continua funcionando.
+ */
+export async function fetchPanel() {
   if (usingMock) {
-    await delay(250)
-    return mockAuditorio()
+    await delay(200)
+    return { dashboard: mock.dashboard(), finance: mock.finance(), auditorium: mock.auditorium(), errors: {} }
   }
-  return getJson('/admin/auditorio/resumo')
-}
-
-// GET /admin/painel/resumo
-export async function fetchSalas() {
-  if (usingMock) {
-    await delay(250)
-    return mockSalas()
-  }
-  return getJson('/admin/painel/resumo')
+  const keys = ['dashboard', 'finance', 'auditorium']
+  const results = await Promise.allSettled([
+    getData('/admin/dashboard'),
+    getData('/admin/finance/summary'),
+    getData('/admin/events/auditorium'),
+  ])
+  const out = { errors: {} }
+  results.forEach((r, i) => {
+    if (r.status === 'fulfilled') out[keys[i]] = r.value
+    else out.errors[keys[i]] = r.reason.message
+  })
+  return out
 }

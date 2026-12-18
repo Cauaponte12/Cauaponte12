@@ -4,7 +4,7 @@ import { OrbitControls } from '@react-three/drei'
 import Plant, { CameraRig, SEAT_SOLD, SEAT_FREE } from './Plant.jsx'
 import { ROOMS, SECTORS, BUILDING } from './rooms.js'
 import useAdminData from './useAdminData.js'
-import { brl, brlCompact } from './api.js'
+import { ADMIN_URL, formatBRL, formatBRLCompact, num } from './api.js'
 
 const CENTER = [BUILDING.w / 2, 0, BUILDING.d / 2]
 
@@ -13,6 +13,8 @@ const OVERVIEW = {
   pos: [CENTER[0] - 4, 40, CENTER[2] + 17],
   look: [CENTER[0], 1.0, CENTER[2] + 0.3],
 }
+
+const SEATS = 150
 
 // enquadra uma área retangular (uma sala ou o conjunto de salas de um setor)
 function viewForBox(x0, z0, x1, z1) {
@@ -34,72 +36,147 @@ function boxOf(rooms) {
 
 const area = (r) => (r.x1 - r.x0) * (r.z1 - r.z0)
 
-const dataEvento = (iso) =>
-  new Date(iso).toLocaleString('pt-BR', {
+const eventDate = (e) =>
+  new Date(e.startsAt).toLocaleString('pt-BR', {
     day: '2-digit',
     month: '2-digit',
+    year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-    timeZone: 'America/Sao_Paulo',
+    timeZone: e.timezone || 'America/Sao_Paulo',
   })
 
-// indicadores do auditório a partir da API
-function auditorioKpi(a) {
-  const vagas = a.capacidade - a.ingressosVendidos
+/* ---------- indicadores de cada sala, a partir da API do admin ---------- */
+
+function roomData(room, d) {
+  if (room.id === 'loja' && d.dashboard) {
+    const { purchaseIntents: pi, products: p, customers } = d.dashboard
+    return {
+      kpi: {
+        value: formatBRLCompact(pi.potentialValueCents),
+        label: 'Valor potencial em pedidos',
+        alert: pi.pendingWhatsapp > 0 ? `${pi.pendingWhatsapp} aguardando WhatsApp` : null,
+      },
+      metricas: [
+        { label: 'Intenções de compra', value: num(pi.total) },
+        { label: 'Aguardando WhatsApp', value: num(pi.pendingWhatsapp) },
+        { label: 'Clientes cadastrados', value: num(customers.total) },
+        { label: 'Produtos ativos', value: `${num(p.active)} de ${num(p.total)}` },
+        { label: 'Sem estoque', value: num(p.outOfStock) },
+        { label: 'Estoque baixo', value: num(p.lowStock) },
+      ],
+    }
+  }
+  if (room.id === 'financeiro' && d.finance) {
+    const t = d.finance.totals
+    return {
+      kpi: {
+        value: formatBRLCompact(t.balance),
+        label: 'Saldo do mês',
+        alert: t.balance < 0 ? 'Saldo negativo' : null,
+      },
+      metricas: [
+        { label: 'Entradas', value: formatBRL(t.income) },
+        { label: 'Saídas', value: formatBRL(t.expense) },
+        { label: 'Saldo', value: formatBRL(t.balance) },
+      ],
+    }
+  }
+  if (room.id === 'auditorio' && 'auditorium' in d) {
+    const a = d.auditorium
+    if (!a) return { kpi: { value: 'Sem evento', label: 'Nenhum evento publicado', alert: null } }
+    return {
+      kpi: {
+        value: `${num(a.ticketsSold)} / ${a.capacity ?? '∞'} lugares`,
+        label: `Ocupação · ${formatBRLCompact(a.revenueCents)}`,
+        alert: a.available === 0 ? 'Esgotado' : a.available != null ? `${a.available} vagas abertas` : null,
+      },
+    }
+  }
+  // salas sem indicador na API ainda: mostram os módulos que abrem
   return {
-    label: `Ocupação · ${brlCompact(a.faturamento)}`,
-    value: `${a.ingressosVendidos} / ${a.capacidade} lugares`,
-    alert: vagas > 0 ? `${vagas} vagas abertas` : 'Esgotado',
+    kpi: {
+      value: `${room.modules.length} ${room.modules.length > 1 ? 'módulos' : 'módulo'}`,
+      label: room.modules.map((m) => m.label).join(' · '),
+      alert: null,
+    },
   }
 }
 
-// junta a planta (rooms.js) com os dados que vieram da API
-function mergeRooms(salas, auditorio) {
-  return ROOMS.map((r) => {
-    if (r.id === 'auditorio' && auditorio) return { ...r, kpi: auditorioKpi(auditorio) }
-    const api = salas && salas[r.id]
-    return api ? { ...r, kpi: api.kpi || r.kpi, metricas: api.metricas } : r
-  })
-}
+/* ---------- painéis ---------- */
 
 function AuditorioPanel({ a }) {
-  const pct = Math.round((a.ingressosVendidos / a.capacidade) * 100)
-  const vagas = a.capacidade - a.ingressosVendidos
-  const ticketMedio = a.ingressosVendidos ? a.faturamento / a.ingressosVendidos : 0
+  if (!a) return <p className="muted">Nenhum evento publicado no momento.</p>
+  const pct = a.capacity ? Math.round((a.ticketsSold / a.capacity) * 100) : null
   return (
     <div className="aud">
-      <div className="aud-event">
+      <div className="box">
         <small>Próximo evento</small>
-        <b>{a.evento.nome}</b>
-        <span>{dataEvento(a.evento.data)}</span>
+        <b>
+          {a.event.title}
+          {a.event.edition ? ` · ${a.event.edition}` : ''}
+        </b>
+        <span>
+          {eventDate(a.event)}
+          {a.event.city ? ` · ${a.event.city}` : ''}
+        </span>
       </div>
-      <div className="aud-occ">
-        <div className="aud-occ-head">
-          <span>Ocupação</span>
-          <b>{pct}%</b>
-        </div>
-        <div className="bar">
-          <div style={{ width: `${pct}%` }} />
-        </div>
-      </div>
-      <div className="aud-grid">
+      {pct != null && (
         <div>
-          <small>Ingressos vendidos</small>
-          <b>{a.ingressosVendidos}</b>
+          <div className="occ-head">
+            <span>Ocupação</span>
+            <b className="numeral">{pct}%</b>
+          </div>
+          <div className="bar">
+            <div style={{ width: `${Math.min(100, pct)}%` }} />
+          </div>
         </div>
+      )}
+      <dl className="metrics">
         <div>
-          <small>Vagas livres</small>
-          <b>{vagas}</b>
+          <dt>Ingressos vendidos</dt>
+          <dd>{num(a.ticketsSold)}</dd>
         </div>
         <div>
-          <small>Faturamento</small>
-          <b>{brl(a.faturamento)}</b>
+          <dt>Vagas livres</dt>
+          <dd>{a.available == null ? 'Livre' : num(a.available)}</dd>
         </div>
         <div>
-          <small>Ticket médio</small>
-          <b>{brl(ticketMedio)}</b>
+          <dt>Faturamento</dt>
+          <dd>{formatBRL(a.revenueCents)}</dd>
         </div>
-      </div>
+        <div>
+          <dt>Confirmados · reservados</dt>
+          <dd>
+            {num(a.confirmed)} · {num(a.reserved)}
+          </dd>
+        </div>
+      </dl>
+      {a.ticketTypes.length > 0 && (
+        <table className="types">
+          <thead>
+            <tr>
+              <th>Ingresso</th>
+              <th>Vendidos</th>
+              <th>Faturamento</th>
+            </tr>
+          </thead>
+          <tbody>
+            {a.ticketTypes.map((t) => (
+              <tr key={t.id}>
+                <td>
+                  {t.name} <span className="muted">{formatBRL(t.priceCents)}</span>
+                </td>
+                <td>
+                  {num(t.sold)}
+                  {t.capacity ? ` / ${t.capacity}` : ''}
+                </td>
+                <td>{formatBRL(t.revenueCents)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       <div className="legend">
         <span>
           <i style={{ background: SEAT_SOLD }} /> vendida
@@ -112,6 +189,54 @@ function AuditorioPanel({ a }) {
   )
 }
 
+function ModuleLinks({ modules }) {
+  return (
+    <div className="modules">
+      <small>Abrir no painel</small>
+      <ul>
+        {modules.map((m) => (
+          <li key={m.href}>
+            <a href={`${ADMIN_URL}${m.href}`} target="_blank" rel="noopener noreferrer">
+              {m.label}
+              <span aria-hidden>→</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function DashboardStrip({ d }) {
+  if (!d) return null
+  const items = [
+    ['Intenções de compra', num(d.purchaseIntents.total)],
+    ['Valor potencial', formatBRLCompact(d.purchaseIntents.potentialValueCents)],
+    ['Clientes cadastrados', num(d.customers.total)],
+    ['Aguardando WhatsApp', num(d.purchaseIntents.pendingWhatsapp)],
+  ]
+  return (
+    <section className="dash" aria-label="Dashboard">
+      <header>
+        <small>Visão geral</small>
+        <a href={`${ADMIN_URL}/dashboard`} target="_blank" rel="noopener noreferrer">
+          Dashboard →
+        </a>
+      </header>
+      <div className="dash-grid">
+        {items.map(([k, v]) => (
+          <div key={k}>
+            <span>{k}</span>
+            <b className="numeral">{v}</b>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/* ---------- app ---------- */
+
 export default function App() {
   const [roomId, setRoomId] = useState(null)
   const [sectorId, setSectorId] = useState(null)
@@ -119,7 +244,7 @@ export default function App() {
   const controlsRef = useRef()
   const data = useAdminData(8000)
 
-  const rooms = useMemo(() => mergeRooms(data.salas, data.auditorio), [data.salas, data.auditorio])
+  const rooms = useMemo(() => ROOMS.map((r) => ({ ...r, ...roomData(r, data) })), [data])
   const roomsOf = (id) => rooms.filter((r) => r.sector === id)
 
   const room = rooms.find((r) => r.id === roomId) || null
@@ -139,6 +264,14 @@ export default function App() {
     return hoverId && !ids.includes(hoverId) ? [...ids, hoverId] : ids
   }, [roomId, sectorId, hoverId])
 
+  // sem número de assento no banco, a planta preenche a partir da frente
+  const occupiedSeats = useMemo(() => {
+    const sold = data.auditorium ? Math.min(SEATS, data.auditorium.ticketsSold) : 0
+    return Array.from({ length: sold }, (_, i) => i)
+  }, [data.auditorium])
+
+  const errorCount = Object.keys(data.errors).length
+
   const selectRoom = (id) => {
     setRoomId(id)
     setSectorId(null)
@@ -157,7 +290,7 @@ export default function App() {
       <nav className="topbar">
         <div className="brand">
           <b>NA BRASA</b>
-          <span>Painel do administrador</span>
+          <span>Painel 3D</span>
         </div>
         <div className="tabs">
           <button className={!room && !sectorId ? 'on' : ''} onClick={goHome}>
@@ -175,15 +308,24 @@ export default function App() {
             </button>
           ))}
         </div>
-        <div className={`source ${data.error ? 'err' : data.source}`} title={data.error || ''}>
+        <div
+          className={`source ${errorCount ? 'err' : data.source}`}
+          title={Object.values(data.errors).join('\n')}
+        >
           <i />
-          {data.error
-            ? 'Erro ao atualizar'
+          {errorCount
+            ? `${errorCount} ${errorCount > 1 ? 'rotas' : 'rota'} com erro`
             : data.source === 'api'
               ? 'Ao vivo'
               : 'Dados simulados'}
           {data.atualizadoEm && (
-            <span>{data.atualizadoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+            <span>
+              {data.atualizadoEm.toLocaleTimeString('pt-BR', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+              })}
+            </span>
           )}
         </div>
       </nav>
@@ -192,7 +334,7 @@ export default function App() {
         <Canvas shadows dpr={[1, 2]} camera={{ position: OVERVIEW.pos, fov: 30 }}>
           <Plant
             rooms={rooms}
-            occupiedSeats={data.auditorio ? data.auditorio.assentosOcupados : []}
+            occupiedSeats={occupiedSeats}
             activeIds={activeIds}
             onHover={setHoverId}
             onSelect={selectRoom}
@@ -208,7 +350,8 @@ export default function App() {
           />
           <CameraRig view={view} controls={controlsRef} />
         </Canvas>
-        <p className="hint">Clique num setor, sala ou cartão para focar · arraste para girar · role para zoom</p>
+        {!room && !sectorId && <DashboardStrip d={data.dashboard} />}
+        <p className="hint">Clique num setor, sala ou cartão · arraste para girar · role para zoom</p>
       </div>
 
       {(room || sectorId) && (
@@ -218,34 +361,33 @@ export default function App() {
           </button>
           <small className="info-sector">
             <i style={{ background: sector.color }} />
-            Setor {sector.name}
+            {sector.name}
           </small>
           {room ? (
             <>
-              <strong>{room.name}</strong>
-              <span>{area(room).toFixed(1)} m²</span>
+              <h2>{room.name}</h2>
+              <span className="muted">{area(room).toFixed(1)} m²</span>
               <p>{room.desc}</p>
-              {room.id === 'auditorio' && data.auditorio ? (
-                <AuditorioPanel a={data.auditorio} />
-              ) : room.metricas ? (
-                <dl className="metrics">
-                  {room.metricas.map((m) => (
-                    <div key={m.label}>
-                      <dt>{m.label}</dt>
-                      <dd>{m.value}</dd>
-                    </div>
-                  ))}
-                </dl>
+              {room.id === 'auditorio' ? (
+                <AuditorioPanel a={data.auditorium} />
               ) : (
-                <div className="info-kpi">
-                  <b>{room.kpi.value}</b> {room.kpi.label}
-                </div>
+                room.metricas && (
+                  <dl className="metrics">
+                    {room.metricas.map((m) => (
+                      <div key={m.label}>
+                        <dt>{m.label}</dt>
+                        <dd>{m.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )
               )}
+              <ModuleLinks modules={room.modules} />
             </>
           ) : (
             <>
-              <strong>{sector.name}</strong>
-              <span>
+              <h2>{sector.name}</h2>
+              <span className="muted">
                 {roomsOf(sector.id).length} {roomsOf(sector.id).length > 1 ? 'salas' : 'sala'} ·{' '}
                 {roomsOf(sector.id).reduce((s, r) => s + area(r), 0).toFixed(0)} m²
               </span>
