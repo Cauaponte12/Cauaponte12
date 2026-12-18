@@ -6,10 +6,10 @@ import { ROOMS, SECTORS, BUILDING } from './rooms.js'
 
 const CENTER = [BUILDING.w / 2, 0, BUILDING.d / 2]
 
-// vista isométrica da maquete inteira, um pouco girada, como no vídeo de referência
+// vista de cima da maquete inteira, levemente inclinada
 const OVERVIEW = {
-  pos: [CENTER[0] - 8, 30, CENTER[2] + 25],
-  look: [CENTER[0], 1.5, CENTER[2] + 0.5],
+  pos: [CENTER[0] - 4, 40, CENTER[2] + 17],
+  look: [CENTER[0], 1.0, CENTER[2] + 0.3],
 }
 
 // enquadra uma área retangular (uma sala ou o conjunto de salas de um setor)
@@ -18,7 +18,7 @@ function viewForBox(x0, z0, x1, z1) {
   const cz = (z0 + z1) / 2
   const size = Math.max(x1 - x0, (z1 - z0) * 1.6)
   const dist = size * 1.15 + 6
-  return { pos: [cx - dist * 0.22, dist * 0.85, cz + dist * 0.75], look: [cx, 1.0, cz] }
+  return { pos: [cx - dist * 0.12, dist * 1.1, cz + dist * 0.5], look: [cx, 1.0, cz] }
 }
 
 const roomsOf = (sectorId) => ROOMS.filter((r) => r.sector === sectorId)
