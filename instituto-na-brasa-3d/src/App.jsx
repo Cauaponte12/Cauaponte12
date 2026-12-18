@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import Plant, { CameraRig, SEAT_SOLD, SEAT_FREE } from './Plant.jsx'
-import { ROOMS, SECTORS, BUILDING } from './rooms.js'
+import { ROOMS, SECTORS, BUILDING, SCALE } from './rooms.js'
 import useAdminData from './useAdminData.js'
 import { formatBRL, formatBRLCompact, num } from './api.js'
 import { NAV, DASHBOARD, locate } from './nav.js'
@@ -13,8 +13,8 @@ const CENTER = [BUILDING.w / 2, 0, BUILDING.d / 2]
 
 // vista de cima da maquete inteira, levemente inclinada
 const OVERVIEW = {
-  pos: [CENTER[0] - 4, 40, CENTER[2] + 17],
-  look: [CENTER[0], 1.0, CENTER[2] + 0.3],
+  pos: [CENTER[0] - 4 * SCALE, 40 * SCALE, CENTER[2] + 17 * SCALE],
+  look: [CENTER[0], 1.0, CENTER[2] + 0.3 * SCALE],
 }
 
 const SEATS = 150
@@ -453,7 +453,7 @@ export default function App() {
                   makeDefault
                   enableDamping
                   minDistance={5}
-                  maxDistance={80}
+                  maxDistance={110}
                   maxPolarAngle={Math.PI / 2.15}
                   target={OVERVIEW.look}
                 />

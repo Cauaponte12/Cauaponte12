@@ -4,7 +4,7 @@
 // Os setores são as seções do menu do admin (admin/src/components/layout/admin-shell.tsx) e cada
 // sala abre os módulos reais daquela seção. Cores só dos tokens do nb-design-system.
 
-export const BUILDING = { w: 30, d: 14, wallH: 1.3, wallT: 0.12, extT: 0.3 }
+const BASE_BUILDING = { w: 30, d: 14, wallH: 1.3, wallT: 0.12, extT: 0.3 }
 
 export const SECTORS = [
   { id: 'loja', name: 'Loja', color: '#fb6f1a' }, // brasa
@@ -14,7 +14,7 @@ export const SECTORS = [
   { id: 'config', name: 'Configurações', color: '#a89e8f' }, // ink-muted
 ]
 
-export const ROOMS = [
+export const BASE_ROOMS = [
   {
     id: 'financeiro', name: 'Financeiro', sector: 'financeiro', tex: 'tile',
     x0: 0.3, z0: 0.3, x1: 5.5, z1: 5.6, card: [0, 0],
@@ -99,11 +99,11 @@ export const ROOMS = [
 ]
 
 // Corredor entre as salas de cima e as de baixo (piso, sem clique).
-export const HALL = { x0: 0.15, z0: 5.6, x1: 16.7, z1: 7.6 }
+const BASE_HALL = { x0: 0.15, z0: 5.6, x1: 16.7, z1: 7.6 }
 
 // Paredes externas e a parede do auditório: [x1, z1, x2, z2, espessura].
 // Entrada à esquerda, no corredor; porta do auditório no fim do corredor.
-export const WALLS = [
+const BASE_WALLS = [
   [0, 0, 30, 0, 0.3],
   [30, 0, 30, 14, 0.3],
   [30, 14, 0, 14, 0.3],
@@ -114,7 +114,7 @@ export const WALLS = [
 ]
 
 // Paredes internas entre salas.
-export const INNER_WALLS = [
+const BASE_INNER_WALLS = [
   [5.6, 0.15, 5.6, 5.75],
   [12.1, 0.15, 12.1, 5.75],
   [4.72, 7.45, 4.72, 13.85],
@@ -123,7 +123,7 @@ export const INNER_WALLS = [
 ]
 
 // Paredes de vidro do corredor, com os vãos das portas.
-export const GLASS_WALLS = [
+const BASE_GLASS_WALLS = [
   [0.15, 5.75, 2.2, 5.75],
   [3.2, 5.75, 8.3, 5.75],
   [9.7, 5.75, 13.8, 5.75],
@@ -134,3 +134,25 @@ export const GLASS_WALLS = [
   [11.0, 7.45, 14.0, 7.45],
   [15.0, 7.45, 16.8, 7.45],
 ]
+
+/* ---------- escala da planta ----------
+ * As medidas acima são a planta base. SCALE aumenta salas, corredor, auditório e paredes sem
+ * aumentar a mobília (Plant.jsx desenha a mobília com o tamanho real), para sobrar espaço.
+ */
+export const SCALE = 1.35
+const k = (v) => Math.round(v * SCALE * 1000) / 1000
+const seg = ([x1, z1, x2, z2, t]) => [k(x1), k(z1), k(x2), k(z2), t]
+
+export const BUILDING = { ...BASE_BUILDING, w: k(BASE_BUILDING.w), d: k(BASE_BUILDING.d) }
+export const ROOMS = BASE_ROOMS.map((r) => ({
+  ...r,
+  x0: k(r.x0),
+  z0: k(r.z0),
+  x1: k(r.x1),
+  z1: k(r.z1),
+  card: [k(r.card[0]), k(r.card[1])],
+}))
+export const HALL = { x0: k(BASE_HALL.x0), z0: k(BASE_HALL.z0), x1: k(BASE_HALL.x1), z1: k(BASE_HALL.z1) }
+export const WALLS = BASE_WALLS.map(seg)
+export const INNER_WALLS = BASE_INNER_WALLS.map(seg)
+export const GLASS_WALLS = BASE_GLASS_WALLS.map(seg)

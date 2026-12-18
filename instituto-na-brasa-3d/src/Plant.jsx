@@ -1,8 +1,22 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Html } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
-import { ROOMS, SECTORS, WALLS, INNER_WALLS, GLASS_WALLS, HALL, BUILDING } from './rooms.js'
+import {
+  ROOMS,
+  BASE_ROOMS,
+  SCALE,
+  SECTORS,
+  WALLS,
+  INNER_WALLS,
+  GLASS_WALLS,
+  HALL,
+  BUILDING,
+} from './rooms.js'
+
+// A mobília é desenhada nas medidas da planta base, dentro de um grupo esticado por SCALE no chão.
+// Este contexto desfaz a escala no tamanho de cada peça: ela muda de lugar, mas não de tamanho.
+const Unstretch = createContext(1)
 
 const C = {
   extWall: '#36302c',
@@ -86,9 +100,10 @@ function floorTexture(kind, w, d) {
 /* ---------- blocos básicos ---------- */
 
 function Block({ p, s, color, emissive, ei = 0, rough = 0.6, metal = 0, shadow = true }) {
+  const u = useContext(Unstretch)
   return (
     <mesh position={p} castShadow={shadow} receiveShadow>
-      <boxGeometry args={s} />
+      <boxGeometry args={[s[0] / u, s[1], s[2] / u]} />
       <meshStandardMaterial
         color={color}
         emissive={emissive || '#000000'}
@@ -101,9 +116,10 @@ function Block({ p, s, color, emissive, ei = 0, rough = 0.6, metal = 0, shadow =
 }
 
 function Cylinder({ p, r, h, color }) {
+  const u = useContext(Unstretch)
   return (
     <mesh position={p} castShadow receiveShadow>
-      <cylinderGeometry args={[r, r, h, 28]} />
+      <cylinderGeometry args={[r / u, r / u, h, 28]} />
       <meshStandardMaterial color={color} roughness={0.5} />
     </mesh>
   )
@@ -342,10 +358,11 @@ function Chair({ x, z, back = 1, color = C.chair }) {
 }
 
 function Plant3({ p }) {
+  const u = useContext(Unstretch)
   return (
     <group position={p}>
       <Cylinder p={[0, 0.2, 0]} r={0.18} h={0.4} color="#1a1816" />
-      <mesh position={[0, 0.62, 0]} castShadow>
+      <mesh position={[0, 0.62, 0]} scale={[1 / u, 1, 1 / u]} castShadow>
         <sphereGeometry args={[0.32, 12, 10]} />
         <meshStandardMaterial color="#3f6b35" roughness={0.8} />
       </mesh>
@@ -558,7 +575,7 @@ function Estudio() {
 }
 
 function Auditorium({ occupied }) {
-  const room = ROOMS.find((r) => r.id === 'auditorio')
+  const room = BASE_ROOMS.find((r) => r.id === 'auditorio')
   const cx = (room.x0 + room.x1) / 2
 
   // 150 cadeiras: 10 fileiras x 3 blocos de 5, com dois corredores
@@ -633,16 +650,16 @@ export default function Plant({ rooms, occupiedSeats, activeIds, onHover, onSele
         intensity={1.6}
         castShadow
         shadow-mapSize={[4096, 4096]}
-        shadow-camera-left={-32}
-        shadow-camera-right={32}
-        shadow-camera-top={32}
-        shadow-camera-bottom={-32}
+        shadow-camera-left={-46}
+        shadow-camera-right={46}
+        shadow-camera-top={46}
+        shadow-camera-bottom={-46}
         shadow-bias={-0.0005}
       />
       <pointLight position={[acx, 3.2, 2.4]} intensity={14} distance={14} color="#ff8a3d" />
 
       <GlowBase />
-      <TexturedFloor x0={0.15} z0={0.15} x1={16.7} z1={13.85} kind="tile" />
+      <TexturedFloor x0={0.15 * SCALE} z0={0.15 * SCALE} x1={16.7 * SCALE} z1={13.85 * SCALE} kind="tile" />
       <TexturedFloor {...HALL} kind="tile" y={0.008} />
 
       {rooms.map((room) => (
@@ -665,14 +682,22 @@ export default function Plant({ rooms, occupiedSeats, activeIds, onHover, onSele
         <GlassWall key={`gw-${i}`} x1={x1} z1={z1} x2={x2} z2={z2} />
       ))}
 
-      <Financeiro />
-      <Dev />
-      <Cozinha />
-      <Loja />
-      <Reuniao />
-      <Atendimento />
-      <Estudio />
-      <Auditorium occupied={occupied} />
+      <Unstretch.Provider value={SCALE}>
+        <group scale={[SCALE, 1, SCALE]}>
+          <Financeiro />
+          <Dev />
+          <Cozinha />
+          <Loja />
+          <Reuniao />
+          <Atendimento />
+          <Estudio />
+          <Auditorium occupied={occupied} />
+          <Html position={[-1.6, 0.2, 6.6]} center zIndexRange={[5, 0]}>
+            <div className="entrance">ENTRADA →</div>
+          </Html>
+        </group>
+      </Unstretch.Provider>
+
 
       {rooms.map((room) => (
         <RoomCard
@@ -684,9 +709,6 @@ export default function Plant({ rooms, occupiedSeats, activeIds, onHover, onSele
         />
       ))}
 
-      <Html position={[-1.6, 0.2, 6.6]} center zIndexRange={[5, 0]}>
-        <div className="entrance">ENTRADA →</div>
-      </Html>
     </group>
   )
 }
