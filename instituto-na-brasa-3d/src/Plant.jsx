@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Html } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
-import { ROOMS, SECTORS, WALLS, INNER_WALLS, HALL, BUILDING } from './rooms.js'
+import { ROOMS, SECTORS, WALLS, INNER_WALLS, GLASS_WALLS, HALL, BUILDING } from './rooms.js'
 
 const C = {
   extWall: '#36302c',
@@ -18,6 +18,10 @@ const C = {
 }
 
 const sectorOf = (room) => SECTORS.find((s) => s.id === room.sector)
+
+// cores das cadeiras do auditório: vendida x livre
+export const SEAT_SOLD = '#e0561c'
+export const SEAT_FREE = '#4a4540'
 
 /* ---------- texturas procedurais (sem arquivos de imagem) ---------- */
 
@@ -124,6 +128,48 @@ function Wall({ x1, z1, x2, z2, h = BUILDING.wallH, t = BUILDING.wallT, color })
         <boxGeometry args={[len + 0.02, 0.04, t + 0.04]} />
         <meshStandardMaterial color="#0a0908" roughness={0.5} />
       </mesh>
+    </group>
+  )
+}
+
+// parede de vidro com perfis escuros (corredor)
+function GlassWall({ x1, z1, x2, z2, h = BUILDING.wallH }) {
+  const dx = x2 - x1
+  const dz = z2 - z1
+  const len = Math.hypot(dx, dz)
+  const ang = -Math.atan2(dz, dx)
+  const posts = Math.max(1, Math.round(len / 1.2))
+  const frame = '#141210'
+  return (
+    <group position={[(x1 + x2) / 2, 0, (z1 + z2) / 2]} rotation={[0, ang, 0]}>
+      <mesh position={[0, h / 2, 0]}>
+        <boxGeometry args={[len, h, 0.03]} />
+        <meshPhysicalMaterial
+          color="#cfe8f2"
+          transparent
+          opacity={0.28}
+          roughness={0.05}
+          metalness={0.1}
+          clearcoat={1}
+          depthWrite={false}
+        />
+      </mesh>
+      {/* perfis de cima e de baixo */}
+      <mesh position={[0, 0.03, 0]}>
+        <boxGeometry args={[len, 0.06, 0.07]} />
+        <meshStandardMaterial color={frame} />
+      </mesh>
+      <mesh position={[0, h, 0]}>
+        <boxGeometry args={[len, 0.05, 0.07]} />
+        <meshStandardMaterial color={frame} />
+      </mesh>
+      {/* montantes */}
+      {Array.from({ length: posts + 1 }, (_, i) => (
+        <mesh key={i} position={[-len / 2 + (i * len) / posts, h / 2, 0]}>
+          <boxGeometry args={[0.04, h, 0.06]} />
+          <meshStandardMaterial color={frame} />
+        </mesh>
+      ))}
     </group>
   )
 }
@@ -511,7 +557,7 @@ function Estudio() {
   )
 }
 
-function Auditorium() {
+function Auditorium({ occupied }) {
   const room = ROOMS.find((r) => r.id === 'auditorio')
   const cx = (room.x0 + room.x1) / 2
 
@@ -527,7 +573,11 @@ function Auditorium() {
       for (let c = 0; c < 5; c++) {
         const x = startX + b * (blockW + aisle) + c * gapX
         const z = 4.4 + r * 0.7
-        seats.push(<Chair key={`${r}-${b}-${c}`} x={x} z={z} back={1} />)
+        const idx = r * 15 + b * 5 + c
+        const sold = occupied.has(idx)
+        seats.push(
+          <Chair key={`${r}-${b}-${c}`} x={x} z={z} back={1} color={sold ? SEAT_SOLD : SEAT_FREE} />,
+        )
       }
     }
   }
@@ -570,7 +620,8 @@ function Auditorium() {
 
 /* ---------- cena completa ---------- */
 
-export default function Plant({ activeIds, onHover, onSelect }) {
+export default function Plant({ rooms, occupiedSeats, activeIds, onHover, onSelect }) {
+  const occupied = useMemo(() => new Set(occupiedSeats || []), [occupiedSeats])
   const audit = ROOMS.find((r) => r.id === 'auditorio')
   const acx = (audit.x0 + audit.x1) / 2
   return (
@@ -594,7 +645,7 @@ export default function Plant({ activeIds, onHover, onSelect }) {
       <TexturedFloor x0={0.15} z0={0.15} x1={16.7} z1={13.85} kind="tile" />
       <TexturedFloor {...HALL} kind="tile" y={0.008} />
 
-      {ROOMS.map((room) => (
+      {rooms.map((room) => (
         <RoomFloor
           key={room.id}
           room={room}
@@ -610,6 +661,9 @@ export default function Plant({ activeIds, onHover, onSelect }) {
       {INNER_WALLS.map(([x1, z1, x2, z2], i) => (
         <Wall key={`iw-${i}`} x1={x1} z1={z1} x2={x2} z2={z2} color={C.innerWall} />
       ))}
+      {GLASS_WALLS.map(([x1, z1, x2, z2], i) => (
+        <GlassWall key={`gw-${i}`} x1={x1} z1={z1} x2={x2} z2={z2} />
+      ))}
 
       <Financeiro />
       <Dev />
@@ -618,9 +672,9 @@ export default function Plant({ activeIds, onHover, onSelect }) {
       <Reuniao />
       <Atendimento />
       <Estudio />
-      <Auditorium />
+      <Auditorium occupied={occupied} />
 
-      {ROOMS.map((room) => (
+      {rooms.map((room) => (
         <RoomCard
           key={`c-${room.id}`}
           room={room}

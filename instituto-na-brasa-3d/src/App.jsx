@@ -1,8 +1,10 @@
 import { useMemo, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
-import Plant, { CameraRig } from './Plant.jsx'
+import Plant, { CameraRig, SEAT_SOLD, SEAT_FREE } from './Plant.jsx'
 import { ROOMS, SECTORS, BUILDING } from './rooms.js'
+import useAdminData from './useAdminData.js'
+import { brl, brlCompact } from './api.js'
 
 const CENTER = [BUILDING.w / 2, 0, BUILDING.d / 2]
 
@@ -21,8 +23,6 @@ function viewForBox(x0, z0, x1, z1) {
   return { pos: [cx - dist * 0.12, dist * 1.1, cz + dist * 0.5], look: [cx, 1.0, cz] }
 }
 
-const roomsOf = (sectorId) => ROOMS.filter((r) => r.sector === sectorId)
-
 function boxOf(rooms) {
   return [
     Math.min(...rooms.map((r) => r.x0)),
@@ -34,25 +34,110 @@ function boxOf(rooms) {
 
 const area = (r) => (r.x1 - r.x0) * (r.z1 - r.z0)
 
+const dataEvento = (iso) =>
+  new Date(iso).toLocaleString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'America/Sao_Paulo',
+  })
+
+// indicadores do auditório a partir da API
+function auditorioKpi(a) {
+  const vagas = a.capacidade - a.ingressosVendidos
+  return {
+    label: `Ocupação · ${brlCompact(a.faturamento)}`,
+    value: `${a.ingressosVendidos} / ${a.capacidade} lugares`,
+    alert: vagas > 0 ? `${vagas} vagas abertas` : 'Esgotado',
+  }
+}
+
+// junta a planta (rooms.js) com os dados que vieram da API
+function mergeRooms(salas, auditorio) {
+  return ROOMS.map((r) => {
+    if (r.id === 'auditorio' && auditorio) return { ...r, kpi: auditorioKpi(auditorio) }
+    const api = salas && salas[r.id]
+    return api ? { ...r, kpi: api.kpi || r.kpi, metricas: api.metricas } : r
+  })
+}
+
+function AuditorioPanel({ a }) {
+  const pct = Math.round((a.ingressosVendidos / a.capacidade) * 100)
+  const vagas = a.capacidade - a.ingressosVendidos
+  const ticketMedio = a.ingressosVendidos ? a.faturamento / a.ingressosVendidos : 0
+  return (
+    <div className="aud">
+      <div className="aud-event">
+        <small>Próximo evento</small>
+        <b>{a.evento.nome}</b>
+        <span>{dataEvento(a.evento.data)}</span>
+      </div>
+      <div className="aud-occ">
+        <div className="aud-occ-head">
+          <span>Ocupação</span>
+          <b>{pct}%</b>
+        </div>
+        <div className="bar">
+          <div style={{ width: `${pct}%` }} />
+        </div>
+      </div>
+      <div className="aud-grid">
+        <div>
+          <small>Ingressos vendidos</small>
+          <b>{a.ingressosVendidos}</b>
+        </div>
+        <div>
+          <small>Vagas livres</small>
+          <b>{vagas}</b>
+        </div>
+        <div>
+          <small>Faturamento</small>
+          <b>{brl(a.faturamento)}</b>
+        </div>
+        <div>
+          <small>Ticket médio</small>
+          <b>{brl(ticketMedio)}</b>
+        </div>
+      </div>
+      <div className="legend">
+        <span>
+          <i style={{ background: SEAT_SOLD }} /> vendida
+        </span>
+        <span>
+          <i style={{ background: SEAT_FREE }} /> livre
+        </span>
+      </div>
+    </div>
+  )
+}
+
 export default function App() {
   const [roomId, setRoomId] = useState(null)
   const [sectorId, setSectorId] = useState(null)
   const [hoverId, setHoverId] = useState(null)
   const controlsRef = useRef()
+  const data = useAdminData(8000)
 
-  const room = ROOMS.find((r) => r.id === roomId) || null
+  const rooms = useMemo(() => mergeRooms(data.salas, data.auditorio), [data.salas, data.auditorio])
+  const roomsOf = (id) => rooms.filter((r) => r.sector === id)
+
+  const room = rooms.find((r) => r.id === roomId) || null
   const sector = SECTORS.find((s) => s.id === (room ? room.sector : sectorId)) || null
 
   const view = useMemo(() => {
-    if (room) return viewForBox(room.x0, room.z0, room.x1, room.z1)
-    if (sectorId) return viewForBox(...boxOf(roomsOf(sectorId)))
+    if (roomId) {
+      const r = ROOMS.find((x) => x.id === roomId)
+      return viewForBox(r.x0, r.z0, r.x1, r.z1)
+    }
+    if (sectorId) return viewForBox(...boxOf(ROOMS.filter((r) => r.sector === sectorId)))
     return OVERVIEW
-  }, [room, sectorId])
+  }, [roomId, sectorId])
 
   const activeIds = useMemo(() => {
-    const ids = room ? [room.id] : sectorId ? roomsOf(sectorId).map((r) => r.id) : []
+    const ids = roomId ? [roomId] : sectorId ? ROOMS.filter((r) => r.sector === sectorId).map((r) => r.id) : []
     return hoverId && !ids.includes(hoverId) ? [...ids, hoverId] : ids
-  }, [room, sectorId, hoverId])
+  }, [roomId, sectorId, hoverId])
 
   const selectRoom = (id) => {
     setRoomId(id)
@@ -90,11 +175,28 @@ export default function App() {
             </button>
           ))}
         </div>
+        <div className={`source ${data.error ? 'err' : data.source}`} title={data.error || ''}>
+          <i />
+          {data.error
+            ? 'Erro ao atualizar'
+            : data.source === 'api'
+              ? 'Ao vivo'
+              : 'Dados simulados'}
+          {data.atualizadoEm && (
+            <span>{data.atualizadoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+          )}
+        </div>
       </nav>
 
       <div className="stage">
         <Canvas shadows dpr={[1, 2]} camera={{ position: OVERVIEW.pos, fov: 30 }}>
-          <Plant activeIds={activeIds} onHover={setHoverId} onSelect={selectRoom} />
+          <Plant
+            rooms={rooms}
+            occupiedSeats={data.auditorio ? data.auditorio.assentosOcupados : []}
+            activeIds={activeIds}
+            onHover={setHoverId}
+            onSelect={selectRoom}
+          />
           <OrbitControls
             ref={controlsRef}
             makeDefault
@@ -106,7 +208,7 @@ export default function App() {
           />
           <CameraRig view={view} controls={controlsRef} />
         </Canvas>
-        <p className="hint">Clique num setor, sala ou cartão para focar · arraste para girar · role para zoom · dados de exemplo</p>
+        <p className="hint">Clique num setor, sala ou cartão para focar · arraste para girar · role para zoom</p>
       </div>
 
       {(room || sectorId) && (
@@ -123,9 +225,22 @@ export default function App() {
               <strong>{room.name}</strong>
               <span>{area(room).toFixed(1)} m²</span>
               <p>{room.desc}</p>
-              <div className="info-kpi">
-                <b>{room.kpi.value}</b> {room.kpi.label}
-              </div>
+              {room.id === 'auditorio' && data.auditorio ? (
+                <AuditorioPanel a={data.auditorio} />
+              ) : room.metricas ? (
+                <dl className="metrics">
+                  {room.metricas.map((m) => (
+                    <div key={m.label}>
+                      <dt>{m.label}</dt>
+                      <dd>{m.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <div className="info-kpi">
+                  <b>{room.kpi.value}</b> {room.kpi.label}
+                </div>
+              )}
             </>
           ) : (
             <>

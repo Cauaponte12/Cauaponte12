@@ -80,24 +80,26 @@ export const WALLS = [
   [16.8, 7.3, 16.8, 14, 0.2],
 ]
 
-// Paredes internas, com os vãos das portas.
+// Paredes internas entre salas.
 export const INNER_WALLS = [
-  // divisórias das salas de cima
   [5.6, 0.15, 5.6, 5.75],
   [12.1, 0.15, 12.1, 5.75],
-  // parede de baixo das salas de cima (portas do financeiro, dev e cozinha)
+  [4.72, 7.45, 4.72, 13.85],
+  [8.72, 7.45, 8.72, 13.85],
+  [12.52, 7.45, 12.52, 13.85],
+]
+
+// Paredes de vidro do corredor, com os vãos das portas.
+export const GLASS_WALLS = [
+  // lado de cima do corredor (portas do financeiro, dev e cozinha)
   [0.15, 5.75, 2.2, 5.75],
   [3.2, 5.75, 8.3, 5.75],
   [9.7, 5.75, 13.8, 5.75],
   [14.8, 5.75, 16.8, 5.75],
-  // parede de cima das salas de baixo (vitrine da loja e portas)
+  // lado de baixo do corredor (vitrine da loja e portas)
   [0.15, 7.45, 1.0, 7.45],
   [3.8, 7.45, 6.0, 7.45],
   [7.0, 7.45, 10.0, 7.45],
   [11.0, 7.45, 14.0, 7.45],
   [15.0, 7.45, 16.8, 7.45],
-  // divisórias das salas de baixo
-  [4.72, 7.45, 4.72, 13.85],
-  [8.72, 7.45, 8.72, 13.85],
-  [12.52, 7.45, 12.52, 13.85],
 ]

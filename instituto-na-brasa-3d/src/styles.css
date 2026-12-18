@@ -69,7 +69,7 @@ button { font: inherit; }
 
 /* ---------- detalhe da sala ---------- */
 .info {
-  position: absolute; bottom: 72px; right: 16px; width: 300px; background: #1d1a18; color: #f3efe8;
+  position: absolute; bottom: 72px; right: 16px; width: 320px; max-height: calc(100% - 150px); overflow: auto; background: #1d1a18; color: #f3efe8;
   border-radius: 12px; padding: 16px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25); z-index: 30;
 }
 .info { border-top: 4px solid var(--sector, #e0561c); }
@@ -120,3 +120,39 @@ button { font: inherit; }
   .kpi-card strong { font-size: 14px; }
   .kpi-card span { display: none; }
 }
+
+/* ---------- origem dos dados ---------- */
+.source {
+  margin-left: auto; display: flex; align-items: center; gap: 6px; white-space: nowrap;
+  font-size: 12px; color: #d9d0c4; background: #2a2522; padding: 6px 10px; border-radius: 999px;
+}
+.source i { width: 8px; height: 8px; border-radius: 50%; background: #f2b134; display: inline-block; }
+.source.api i { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+.source.err i { background: #ef4444; }
+.source span { color: #8f857b; }
+
+/* ---------- métricas das salas ---------- */
+.metrics { margin: 10px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.metrics div { background: #2a2522; border-radius: 8px; padding: 8px 10px; }
+.metrics dt { font-size: 11px; color: #b9ad9f; }
+.metrics dd { margin: 2px 0 0; font-size: 15px; font-weight: 700; color: #fff; }
+
+/* ---------- painel do auditório ---------- */
+.aud { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+.aud-event { background: #2a2522; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; }
+.aud-event small { font-size: 11px; color: #b9ad9f; }
+.aud-event b { font-size: 14px; color: #fff; }
+.aud-event span { font-size: 12px; color: #cfc6b9; }
+.aud-occ-head { display: flex; justify-content: space-between; font-size: 12px; color: #cfc6b9; margin-bottom: 4px; }
+.aud-occ-head b { color: #fff; font-size: 14px; }
+.bar { height: 8px; background: #3a3430; border-radius: 999px; overflow: hidden; }
+.bar div { height: 100%; background: linear-gradient(90deg, #e0561c, #ff8a3d); border-radius: 999px; transition: width 0.6s; }
+.aud-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.aud-grid div { background: #2a2522; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; }
+.aud-grid small { font-size: 11px; color: #b9ad9f; }
+.aud-grid b { font-size: 15px; color: #fff; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: #cfc6b9; }
+.legend span { display: flex; align-items: center; gap: 6px; }
+.legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+@media (max-width: 900px) { .source span { display: none; } }
